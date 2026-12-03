@@ -1,6 +1,8 @@
 # Teka
 
-Monorepo for Teka, a web app first, installable as a PWA.
+Teka is a private, local-first library for captured links, notes, files, and fragments.
+
+It is a web app first, installable as a PWA. PWA support (`vite-plugin-pwa`) will be added with the first deploy, once the data layer settles what to cache offline.
 
 ## Stack
 
