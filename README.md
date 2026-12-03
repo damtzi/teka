@@ -6,15 +6,15 @@ Monorepo for Teka, a web app first, installable as a PWA.
 
 - [Effect](https://effect.website) for application and domain code.
 - [Alchemy](https://alchemy.run) for infrastructure as code.
-- [Effect UI](https://ui.effect.website) (Vite) for the frontend, styled with Tailwind CSS.
+- [Effect UI](https://ui.effect.website) (`effect/ui`, on Vite) for the frontend, styled with Tailwind CSS.
 - [oxlint](https://oxc.rs/docs/guide/usage/linter) and [oxfmt](https://oxc.rs/docs/guide/usage/formatter) for linting and formatting.
 - pnpm workspaces and Turborepo.
 
 ## Layout
 
-- `apps/*` — deployable apps (none yet).
-- `packages/*` — shared packages.
-  - `packages/typescript-config` — shared tsconfig presets.
+- `apps/*` — deployable apps.
+  - `apps/web` — the web app (Effect UI, Vite, Tailwind). `pnpm --filter @teka/web dev`.
+- `packages/*` — shared packages (none yet).
 
 Apps and packages are added as the product grows.
 
