@@ -1,28 +1,29 @@
 # Teka
 
-Monorepo scaffold for Teka.
+Monorepo for Teka, a web app first, installable as a PWA.
 
-## Apps
+## Stack
 
-- `apps/desktop` — Electron desktop application.
-- `apps/extension` — WXT browser extension.
-- `apps/site` — public SvelteKit site.
+- [Effect](https://effect.website) for application and domain code.
+- [Alchemy](https://alchemy.run) for infrastructure as code.
+- [Effect UI](https://ui.effect.website) (Vite) for the frontend, styled with Tailwind CSS.
+- [oxlint](https://oxc.rs/docs/guide/usage/linter) and [oxfmt](https://oxc.rs/docs/guide/usage/formatter) for linting and formatting.
+- pnpm workspaces and Turborepo.
 
-## Packages
+## Layout
 
-- `packages/app` — shared Svelte application.
-- `packages/contracts` — shared commands, results, and schemas.
-- `packages/core` — use cases, domain rules, and service interfaces.
-- `packages/storage` — SQLite, migrations, assets, and durable jobs.
-- `packages/eslint-config` and `packages/typescript-config` — shared tooling.
+- `apps/*` — deployable apps (none yet).
+- `packages/*` — shared packages.
+  - `packages/typescript-config` — shared tsconfig presets.
 
-These are placeholders only. Product implementation will be added incrementally.
+Apps and packages are added as the product grows.
 
 ## Commands
 
 ```sh
 pnpm install
 pnpm lint
+pnpm format
 pnpm check-types
 pnpm build
 ```

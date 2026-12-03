@@ -12,9 +12,9 @@ concurrency:
 
 jobs:
   lint:
-    name: Lint
+    name: Lint and format
     runs-on: ${{ matrix.os-version }}
-    
+
     strategy:
       matrix:
         node-version: [24.x]
@@ -38,6 +38,9 @@ jobs:
 
       - name: Lint
         run: pnpm lint
+
+      - name: Check formatting
+        run: pnpm format:check
 
   check-types:
     name: Check types

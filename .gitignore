@@ -22,18 +22,12 @@ coverage
 # Amp
 .amp/portals/*
 
-# Vercel
-.vercel
+# Alchemy
+.alchemy
 
 # Build Outputs
-.next/
-.svelte-kit/
-out/
 build
 dist
-.output/
-.tanstack/
-.nitro/
 
 
 # Debug

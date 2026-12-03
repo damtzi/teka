@@ -17,24 +17,10 @@
 			"groupName": "production deps"
 		},
 		{
-			"description": "Group non-major production pnpm catalog deps",
-			"matchManagers": ["npm"],
-			"matchDepTypes": ["/^pnpm\\.catalog/"],
-			"matchPackageNames": ["react", "react-dom"],
-			"matchUpdateTypes": ["minor", "patch"],
-			"groupName": "production deps"
-		},
-		{
 			"description": "Group non-major dev deps",
 			"matchManagers": ["npm"],
 			"matchDepTypes": ["devDependencies"],
-			"matchPackageNames": [
-				"@types/**",
-				"/^eslint/",
-				"/^@eslint\\//",
-				"typescript",
-				"svelte-check"
-			],
+			"matchPackageNames": ["@types/**", "/^oxlint/", "/^oxfmt/", "typescript"],
 			"matchUpdateTypes": ["minor", "patch"],
 			"groupName": "dev tooling"
 		},
@@ -42,7 +28,7 @@
 			"description": "Group non-major dev pnpm catalog deps",
 			"matchManagers": ["npm"],
 			"matchDepTypes": ["/^pnpm\\.catalog/"],
-			"matchPackageNames": ["@eslint/compat", "eslint", "prettier", "typescript"],
+			"matchPackageNames": ["typescript"],
 			"matchUpdateTypes": ["minor", "patch"],
 			"groupName": "dev tooling"
 		},
