@@ -1,14 +1,14 @@
-import { Schema, SchemaTransformation } from 'effect';
+import { Schema, SchemaTransformation } from "effect";
 
-export const UserId = Schema.String.pipe(Schema.brand('UserId'));
+export const UserId = Schema.String.pipe(Schema.brand("UserId"));
 export type UserId = typeof UserId.Type;
 
-export const LinkId = Schema.String.check(Schema.isUUID(7)).pipe(Schema.brand('LinkId'));
+export const LinkId = Schema.String.check(Schema.isUUID(7)).pipe(Schema.brand("LinkId"));
 export type LinkId = typeof LinkId.Type;
 
 export const LinkUrl = Schema.URLFromString.check(
-	Schema.makeFilter((url) => url.protocol === 'http:' || url.protocol === 'https:', {
-		message: 'Expected an http or https URL'
+	Schema.makeFilter((url) => url.protocol === "http:" || url.protocol === "https:", {
+		message: "Expected an http or https URL"
 	})
 );
 
@@ -23,21 +23,21 @@ export const LinkTitle = Schema.NullOr(Schema.String).pipe(
 );
 export type LinkTitle = typeof LinkTitle.Type;
 
-export class Link extends Schema.TaggedClass<Link>()('Link', {
+export class Link extends Schema.TaggedClass<Link>()("Link", {
 	id: LinkId,
 	url: LinkUrl,
 	title: LinkTitle,
 	savedAt: Schema.DateTimeUtcFromString
 }) {}
 
-export class LinkAlreadySaved extends Schema.TaggedError<LinkAlreadySaved>()('LinkAlreadySaved', {
+export class LinkAlreadySaved extends Schema.TaggedError<LinkAlreadySaved>()("LinkAlreadySaved", {
 	linkId: LinkId
 }) {}
 
 export const normalizeUrl = (url: URL): string => {
 	const params = new URLSearchParams(
-		[...url.searchParams].filter(([key]) => !key.startsWith('utm_'))
+		[...url.searchParams].filter(([key]) => !key.startsWith("utm_"))
 	);
-	const search = params.size > 0 ? `?${params}` : '';
-	return `${url.origin}${url.pathname.replace(/\/+$/, '')}${search}`;
+	const search = params.size > 0 ? `?${params}` : "";
+	return `${url.origin}${url.pathname.replace(/\/+$/, "")}${search}`;
 };

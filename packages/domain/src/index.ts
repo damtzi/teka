@@ -1,2 +1,2 @@
-export * from './Link.ts';
-export * from './Links.ts';
+export * from "./Link.ts";
+export * from "./Links.ts";

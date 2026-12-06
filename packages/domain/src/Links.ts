@@ -1,5 +1,5 @@
-import { Context, Effect, Schema } from 'effect';
-import { Link, LinkAlreadySaved, type LinkTitle, type UserId } from './Link.ts';
+import { Context, Effect, Schema } from "effect";
+import { Link, LinkAlreadySaved, type LinkTitle, type UserId } from "./Link.ts";
 
 export const LinksPage = Schema.Struct({
 	links: Schema.Array(Link),
@@ -7,7 +7,7 @@ export const LinksPage = Schema.Struct({
 });
 export type LinksPage = typeof LinksPage.Type;
 
-export class InvalidCursor extends Schema.TaggedError<InvalidCursor>()('InvalidCursor', {}) {}
+export class InvalidCursor extends Schema.TaggedError<InvalidCursor>()("InvalidCursor", {}) {}
 
 export class Links extends Context.Service<
 	Links,
@@ -23,4 +23,4 @@ export class Links extends Context.Service<
 			readonly limit: number;
 		}) => Effect.Effect<LinksPage, InvalidCursor>;
 	}
->()('@teka/domain/Links') {}
+>()("@teka/domain/Links") {}
