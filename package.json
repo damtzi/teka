@@ -9,7 +9,8 @@
 		"format:check": "oxfmt --check",
 		"lint": "oxlint",
 		"lint-staged": "lint-staged",
-		"prepare": "husky"
+		"prepare": "husky",
+		"test": "turbo run test"
 	},
 	"lint-staged": {
 		"*.{js,cjs,mjs,ts,tsx}": [

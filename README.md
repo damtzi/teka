@@ -16,7 +16,8 @@ It is a web app first, installable as a PWA. PWA support (`vite-plugin-pwa`) wil
 
 - `apps/*` — deployable apps.
   - `apps/web` — the web app (Effect UI, Vite, Tailwind). `pnpm --filter @teka/web dev`.
-- `packages/*` — shared packages (none yet).
+- `packages/*` — shared packages.
+  - `packages/domain` — domain schemas, errors and service interfaces, with no HTTP or database code (ADR 0001).
 
 Apps and packages are added as the product grows.
 
@@ -27,5 +28,6 @@ pnpm install
 pnpm lint
 pnpm format
 pnpm check-types
+pnpm test
 pnpm build
 ```

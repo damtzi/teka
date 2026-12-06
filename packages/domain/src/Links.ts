@@ -1,0 +1,26 @@
+import { Context, Effect, Schema } from 'effect';
+import { Link, LinkAlreadySaved, type LinkTitle, type UserId } from './Link.ts';
+
+export const LinksPage = Schema.Struct({
+	links: Schema.Array(Link),
+	nextCursor: Schema.NullOr(Schema.String)
+});
+export type LinksPage = typeof LinksPage.Type;
+
+export class InvalidCursor extends Schema.TaggedError<InvalidCursor>()('InvalidCursor', {}) {}
+
+export class Links extends Context.Service<
+	Links,
+	{
+		readonly save: (input: {
+			readonly userId: UserId;
+			readonly url: URL;
+			readonly title: LinkTitle;
+		}) => Effect.Effect<Link, LinkAlreadySaved>;
+		readonly list: (input: {
+			readonly userId: UserId;
+			readonly cursor: string | null;
+			readonly limit: number;
+		}) => Effect.Effect<LinksPage, InvalidCursor>;
+	}
+>()('@teka/domain/Links') {}
