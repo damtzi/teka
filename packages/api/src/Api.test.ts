@@ -1,0 +1,119 @@
+import { afterAll, assert, describe, it } from "@effect/vitest";
+import { DateTime, Effect, Layer } from "effect";
+import { HttpRouter, HttpServer, HttpServerRequest } from "effect/http";
+import { HttpApiBuilder, HttpApiError, HttpApiMiddleware } from "effect/http-api";
+import { InvalidCursor, Link, LinkAlreadySaved, LinkId, UserId } from "@teka/domain";
+import { Api } from "./Api.ts";
+import { Authentication, CurrentUser } from "./Authentication.ts";
+
+const linkId = "019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d3e";
+
+const LinksHandlers = HttpApiBuilder.group(Api, "links", (handlers) =>
+	handlers.handleAll({
+		save: ({ payload }) =>
+			payload.url.hostname === "saved.example"
+				? Effect.fail(new LinkAlreadySaved({ linkId: LinkId.make(linkId) }))
+				: Effect.succeed(
+						new Link({
+							id: LinkId.make(linkId),
+							url: payload.url,
+							title: payload.title ?? null,
+							savedAt: DateTime.makeUnsafe("2026-12-07T10:00:00.000Z")
+						})
+					),
+		list: ({ query }) =>
+			query.cursor === "bad"
+				? Effect.fail(new InvalidCursor())
+				: Effect.succeed({ links: [], nextCursor: null })
+	})
+);
+
+// Stand-in for the better-auth middleware: a request is signed in when it has a cookie.
+const AuthenticationTest = Layer.succeed(Authentication, (httpEffect) =>
+	Effect.gen(function* () {
+		const request = yield* HttpServerRequest.HttpServerRequest;
+		if (request.headers.cookie === undefined) {
+			return yield* new HttpApiError.Unauthorized();
+		}
+		return yield* Effect.provideService(httpEffect, CurrentUser, { id: UserId.make("user-1") });
+	})
+);
+
+const { handler, dispose } = HttpRouter.toWebHandler(
+	HttpApiBuilder.layer(Api).pipe(
+		Layer.provide(
+			LinksHandlers.pipe(
+				Layer.provideMerge([AuthenticationTest, HttpApiMiddleware.layerProblemDetails()])
+			)
+		),
+		Layer.provide(HttpServer.layerServices)
+	),
+	{ disableLogger: true }
+);
+afterAll(dispose);
+
+const request = (method: string, path: string, body?: unknown, signedIn = true) =>
+	handler(
+		new Request(`http://localhost${path}`, {
+			method,
+			headers: {
+				...(signedIn ? { cookie: "session=1" } : {}),
+				...(body === undefined ? {} : { "content-type": "application/json" })
+			},
+			...(body === undefined ? {} : { body: JSON.stringify(body) })
+		})
+	);
+
+describe("POST /api/links", () => {
+	it("returns 201 with the saved link", async () => {
+		const response = await request("POST", "/api/links", {
+			url: "https://example.com/a",
+			title: "  A  "
+		});
+		assert.strictEqual(response.status, 201);
+		assert.deepStrictEqual(await response.json(), {
+			_tag: "Link",
+			id: linkId,
+			url: "https://example.com/a",
+			title: "A",
+			savedAt: "2026-12-07T10:00:00.000Z"
+		});
+	});
+
+	it("returns 409 with the existing link's id", async () => {
+		const response = await request("POST", "/api/links", { url: "https://saved.example" });
+		assert.strictEqual(response.status, 409);
+		assert.deepStrictEqual(await response.json(), { _tag: "LinkAlreadySaved", linkId });
+	});
+
+	it("returns a 400 problem for a non-http URL", async () => {
+		const response = await request("POST", "/api/links", { url: "javascript:alert(1)" });
+		assert.strictEqual(response.status, 400);
+		assert.strictEqual(response.headers.get("content-type"), "application/problem+json");
+	});
+
+	it("returns 401 without a session", async () => {
+		const response = await request("POST", "/api/links", { url: "https://example.com" }, false);
+		assert.strictEqual(response.status, 401);
+	});
+});
+
+describe("GET /api/links", () => {
+	it("returns 200 with a page", async () => {
+		const response = await request("GET", "/api/links?limit=50");
+		assert.strictEqual(response.status, 200);
+		assert.deepStrictEqual(await response.json(), { links: [], nextCursor: null });
+	});
+
+	it("returns 400 InvalidCursor for a bad cursor", async () => {
+		const response = await request("GET", "/api/links?cursor=bad");
+		assert.strictEqual(response.status, 400);
+		assert.deepStrictEqual(await response.json(), { _tag: "InvalidCursor" });
+	});
+
+	it.each(["0", "101", "abc"])("returns a 400 problem for limit=%s", async (limit) => {
+		const response = await request("GET", `/api/links?limit=${limit}`);
+		assert.strictEqual(response.status, 400);
+		assert.strictEqual(response.headers.get("content-type"), "application/problem+json");
+	});
+});

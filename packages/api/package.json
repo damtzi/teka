@@ -1,0 +1,22 @@
+{
+	"name": "@teka/api",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"check-types": "tsc --noEmit",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@teka/domain": "workspace:*",
+		"effect": "^4.2.0"
+	},
+	"devDependencies": {
+		"@effect/vitest": "^4.2.0",
+		"typescript": "catalog:",
+		"vitest": "^5.1.2"
+	}
+}

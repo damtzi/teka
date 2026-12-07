@@ -18,6 +18,7 @@ It is a web app first, installable as a PWA. PWA support (`vite-plugin-pwa`) wil
   - `apps/web` — the web app (Effect UI, Vite, Tailwind). `pnpm --filter @teka/web dev`.
 - `packages/*` — shared packages.
   - `packages/domain` — domain schemas, errors and service interfaces, with no HTTP or database code (ADR 0001).
+  - `packages/api` — the `HttpApi` contract under `/api`, shared by the web client and the Worker. Declares endpoints, status codes and the `Authentication` middleware; implementations live in the server.
 
 Apps and packages are added as the product grows.
 
