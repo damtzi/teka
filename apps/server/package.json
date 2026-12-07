@@ -9,13 +9,17 @@
 		"test": "vitest run"
 	},
 	"dependencies": {
+		"@alchemy.run/better-auth": "2.0.0-beta.88",
 		"@alchemy.run/cloudflare": "2.0.0-beta.88",
+		"@teka/api": "workspace:*",
 		"@teka/domain": "workspace:*",
 		"alchemy": "2.0.0-beta.88",
-		"effect": "^4.2.0"
+		"better-auth": "1.7.29",
+		"effect": "^4.2.0",
+		"kysely": "^0.29.9"
 	},
 	"devDependencies": {
-		"@cloudflare/workers-types": "^5.0.0",
+		"@cloudflare/workers-types": "5.20261117.1",
 		"@effect/platform-node": "^4.2.0",
 		"@effect/sql-sqlite-node": "^4.2.0",
 		"@effect/vitest": "^4.2.0",
