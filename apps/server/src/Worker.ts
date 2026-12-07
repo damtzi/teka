@@ -9,7 +9,17 @@ import { LinksD1 } from "./LinksD1.ts";
 
 export default class Worker extends Cloudflare.Worker<Worker>()(
 	"Worker",
-	{ main: import.meta.url, compatibility: { flags: ["nodejs_compat"] } },
+	{
+		main: import.meta.url,
+		compatibility: { flags: ["nodejs_compat"] },
+		// The web app's build (ADR 0002). `/api/*` always reaches the Worker; any other path
+		// that matches no file gets `index.html`, so the SPA handles it.
+		assets: {
+			directory: "../web/dist",
+			notFoundHandling: "single-page-application",
+			runWorkerFirst: ["/api/*"]
+		}
+	},
 	Effect.gen(function* () {
 		const auth = yield* Auth;
 		const d1 = yield* Cloudflare.D1.QueryDatabase(Database);

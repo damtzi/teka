@@ -15,8 +15,8 @@ It is a web app first, installable as a PWA. PWA support (`vite-plugin-pwa`) wil
 ## Layout
 
 - `apps/*` — deployable apps.
-  - `apps/web` — the web app (Effect UI, Vite, Tailwind). `pnpm --filter @teka/web dev`.
-  - `apps/server` — the Cloudflare Worker and its D1 database, defined in `alchemy.run.ts`. SQL migrations live in `migrations/`. `pnpm --filter @teka/server dev` runs it locally with Alchemy (workerd and a local D1, no Cloudflare account needed).
+  - `apps/web` — the web app (Effect UI, Vite, Tailwind). `pnpm --filter @teka/web dev` serves it and proxies `/api` to the local Worker, so run the server's dev task too.
+  - `apps/server` — the Cloudflare Worker and its D1 database, defined in `alchemy.run.ts`. SQL migrations live in `migrations/`. `pnpm --filter @teka/server dev` runs it locally with Alchemy (workerd and a local D1, no Cloudflare account needed). The Worker also serves the web app's build (`apps/web/dist`, from `pnpm --filter @teka/web build`) with SPA fallback; `alchemy dev` reads the build when it starts, so restart it after rebuilding.
 - `packages/*` — shared packages.
   - `packages/domain` — domain schemas, errors and service interfaces, with no HTTP or database code (ADR 0001).
   - `packages/api` — the `HttpApi` contract under `/api`, shared by the web client and the Worker. Declares endpoints, status codes and the `Authentication` middleware; implementations live in the server.
