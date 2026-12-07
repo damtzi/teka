@@ -33,3 +33,16 @@ pnpm check-types
 pnpm test
 pnpm build
 ```
+
+### Try the API locally
+
+With `pnpm --filter @teka/server dev` running (it prints the URL, usually `http://localhost:1337`):
+
+```sh
+curl -c cookies.txt -H 'content-type: application/json' \
+  -d '{"email":"ada@example.com","password":"correct horse battery","name":"Ada"}' \
+  http://localhost:1337/api/auth/sign-up/email
+curl -b cookies.txt -H 'content-type: application/json' \
+  -d '{"url":"https://example.com"}' http://localhost:1337/api/links
+curl -b cookies.txt http://localhost:1337/api/links
+```
