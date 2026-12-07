@@ -5,16 +5,21 @@
 	"type": "module",
 	"scripts": {
 		"dev": "alchemy dev",
-		"check-types": "tsc --noEmit"
+		"check-types": "tsc --noEmit",
+		"test": "vitest run"
 	},
 	"dependencies": {
 		"@alchemy.run/cloudflare": "2.0.0-beta.88",
+		"@teka/domain": "workspace:*",
 		"alchemy": "2.0.0-beta.88",
 		"effect": "^4.2.0"
 	},
 	"devDependencies": {
 		"@cloudflare/workers-types": "^5.0.0",
 		"@effect/platform-node": "^4.2.0",
-		"typescript": "catalog:"
+		"@effect/sql-sqlite-node": "^4.2.0",
+		"@effect/vitest": "^4.2.0",
+		"typescript": "catalog:",
+		"vitest": "^5.1.2"
 	}
 }
