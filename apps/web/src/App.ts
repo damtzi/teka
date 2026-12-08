@@ -6,6 +6,7 @@ import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { AuthForm } from "./auth/components/AuthForm.ts";
 import { Auth } from "./auth/services/Auth.ts";
+import { Library } from "./links/components/Library.ts";
 
 export const AppMessage = UiSchema.TaggedEnum({ ClickedSignOut: {} });
 
@@ -40,12 +41,16 @@ export const App = Html.component({
 					onSuccess: ({ value: session }) =>
 						session === null
 							? AuthForm(h, {})
-							: h.header(
-									h.p(`Signed in as ${session.user.email}`),
-									h.button
-										.disabled(h.isRunning(SignOut))
-										.on("click", AppMessage.ClickedSignOut())
-										.children("Sign out")
+							: h.div(
+									h.header(
+										h.p(`Signed in as ${session.user.email}`),
+										h.button
+											.disabled(h.isRunning(SignOut))
+											.on("click", AppMessage.ClickedSignOut())
+											.children("Sign out")
+									),
+									// Keyed by user, so another account starts with an empty form.
+									Library(h, { key: session.user.id, props: { userId: session.user.id } })
 								)
 				})
 			)
