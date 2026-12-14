@@ -8,7 +8,7 @@ It is a web app first, installable as a PWA. PWA support (`vite-plugin-pwa`) wil
 
 - [Effect](https://effect.website) for application and domain code.
 - [Alchemy](https://alchemy.run) for infrastructure as code.
-- [React](https://react.dev) on [Vite](https://vite.dev) for the frontend, with [TanStack Router](https://tanstack.com/router) and [TanStack Query](https://tanstack.com/query), styled with Tailwind CSS (ADR 0005). Effect runs the API and auth clients underneath.
+- [React](https://react.dev) on [Vite](https://vite.dev) for the frontend, with [TanStack Router](https://tanstack.com/router) and [TanStack Query](https://tanstack.com/query), styled with Tailwind CSS and [shadcn/ui](https://ui.shadcn.com) components (ADR 0005). Effect runs the API and auth clients underneath.
 - [oxlint](https://oxc.rs/docs/guide/usage/linter) and [oxfmt](https://oxc.rs/docs/guide/usage/formatter) for linting and formatting.
 - pnpm workspaces and Turborepo.
 
