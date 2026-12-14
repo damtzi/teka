@@ -23,6 +23,7 @@
 	"devDependencies": {
 		"@commitlint/cli": "^21.2.3",
 		"@commitlint/config-conventional": "^21.2.3",
+		"@shadcn/lint": "^0.2.5",
 		"husky": "^9.1.7",
 		"lint-staged": "^17.5.1",
 		"oxfmt": "^0.81.0",

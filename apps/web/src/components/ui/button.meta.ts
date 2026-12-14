@@ -15,5 +15,27 @@ export const buttonMeta = {
 	},
 	aliases: ["CTA", "action", "submit"],
 	replaces: ["button"],
-	example: '<Button type="submit">Save</Button>'
-} satisfies ComponentMeta;
+	example: '<Button type="submit">Save</Button>',
+	// Layout only, like `shadcn/no-restyle`'s `allow: ["layout"]`. `button.tsx` types `style` from this.
+	allowedStyles: [
+		"margin",
+		"marginBlock",
+		"marginInline",
+		"marginTop",
+		"marginRight",
+		"marginBottom",
+		"marginLeft",
+		"width",
+		"minWidth",
+		"maxWidth",
+		"flex",
+		"flexGrow",
+		"flexShrink",
+		"flexBasis",
+		"alignSelf",
+		"justifySelf",
+		"order",
+		"gridColumn",
+		"gridRow"
+	]
+} as const satisfies ComponentMeta;

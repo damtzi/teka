@@ -10,7 +10,41 @@
 		"no-var": "error",
 		"prefer-const": "error",
 		"typescript/no-explicit-any": "warn",
-		"no-unused-vars": ["warn", { "argsIgnorePattern": "^_" }]
+		"no-unused-vars": [
+			"warn",
+			{
+				"argsIgnorePattern": "^_"
+			}
+		]
 	},
-	"ignorePatterns": [".agents", "**/route-tree.gen.ts"]
+	"ignorePatterns": [".agents", "**/route-tree.gen.ts"],
+	"jsPlugins": ["@shadcn/lint"],
+	"settings": {
+		"shadcn": {
+			"note": "See DESIGN.md and the component's .meta.ts for what to use instead."
+		}
+	},
+	"overrides": [
+		{
+			"files": ["apps/web/src/**"],
+			"rules": {
+				"shadcn/no-restyle": [
+					"error",
+					{
+						"allow": ["layout"],
+						"contracts": []
+					}
+				],
+				"shadcn/no-raw-colors": "error",
+				"shadcn/no-arbitrary-values": "error"
+			}
+		},
+		{
+			"files": ["apps/web/src/components/ui/**"],
+			"rules": {
+				"shadcn/no-restyle": "off",
+				"shadcn/no-arbitrary-values": "off"
+			}
+		}
+	]
 }

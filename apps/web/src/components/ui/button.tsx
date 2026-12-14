@@ -1,6 +1,8 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
+import type { CSSProperties } from "react";
+import { buttonMeta } from "./button.meta.ts";
 
 // From shadcn's base-nova Button, moved onto DESIGN.md's roles. Dark mode comes from the roles, so
 // there are no `dark:` overrides. Navigation is a `<Link>`, not a Button (see button.meta.ts).
@@ -42,7 +44,11 @@ function Button({
 	variant = "default",
 	size = "default",
 	...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+}: Omit<ButtonPrimitive.Props, "style"> &
+	VariantProps<typeof buttonVariants> & {
+		/** Layout only. The Button owns its look: use `variant` and `size`. */
+		readonly style?: Pick<CSSProperties, (typeof buttonMeta.allowedStyles)[number]>;
+	}) {
 	return (
 		<ButtonPrimitive
 			data-slot="button"
