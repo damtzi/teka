@@ -8,14 +8,14 @@ It is a web app first, installable as a PWA. PWA support (`vite-plugin-pwa`) wil
 
 - [Effect](https://effect.website) for application and domain code.
 - [Alchemy](https://alchemy.run) for infrastructure as code.
-- [Effect UI](https://ui.effect.website) (`effect/ui`, on Vite) for the frontend, styled with Tailwind CSS.
+- [React](https://react.dev) on [Vite](https://vite.dev) for the frontend, with [TanStack Router](https://tanstack.com/router) and [TanStack Query](https://tanstack.com/query), styled with Tailwind CSS (ADR 0005). Effect runs the API and auth clients underneath.
 - [oxlint](https://oxc.rs/docs/guide/usage/linter) and [oxfmt](https://oxc.rs/docs/guide/usage/formatter) for linting and formatting.
 - pnpm workspaces and Turborepo.
 
 ## Layout
 
 - `apps/*` — deployable apps.
-  - `apps/web` — the web app (Effect UI, Vite, Tailwind). `pnpm --filter @teka/web dev` serves it and proxies `/api` to the local Worker, so run the server's dev task too.
+  - `apps/web` — the web app (React, Vite, TanStack Router and Query, Tailwind). Routes live in `src/routes`; `src/route-tree.gen.ts` is generated from them. `pnpm --filter @teka/web dev` serves it and proxies `/api` to the local Worker, so run the server's dev task too.
   - `apps/server` — the Cloudflare Worker and its D1 database, defined in `alchemy.run.ts`. SQL migrations live in `migrations/`. `pnpm --filter @teka/server dev` runs it locally with Alchemy (workerd and a local D1, no Cloudflare account needed). The Worker also serves the web app's build (`apps/web/dist`, from `pnpm --filter @teka/web build`) with SPA fallback; `alchemy dev` reads the build when it starts, so restart it after rebuilding.
 - `packages/*` — shared packages.
   - `packages/domain` — domain schemas, errors and service interfaces, with no HTTP or database code (ADR 0001).

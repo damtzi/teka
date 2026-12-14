@@ -1,5 +1,4 @@
 import { Schema } from "effect";
-import { Query } from "effect/ui";
 
 // The part of better-auth's `{ user, session }` the app shows.
 export const Session = Schema.Struct({
@@ -18,6 +17,3 @@ export class SessionUnavailable extends Schema.TaggedError<SessionUnavailable>()
 	"SessionUnavailable",
 	{}
 ) {}
-
-// Signing in or out invalidates this tag, so the session query refetches.
-export const SessionTag = Query.Tag("session");

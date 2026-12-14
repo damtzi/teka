@@ -1,4 +1,4 @@
-import { AuthRejected, Session, SessionUnavailable } from "#domain/Session";
+import { AuthRejected, Session, SessionUnavailable } from "#domain/session";
 import { Context, Effect, Layer, Redacted, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
@@ -23,7 +23,7 @@ export class Auth extends Context.Service<
 		}) => Effect.Effect<void, AuthRejected>;
 		readonly signOut: Effect.Effect<void>;
 	}
->()("@teka/web/Auth") {
+>()("@teka/web/auth") {
 	static readonly layerHttp = Layer.effect(
 		Auth,
 		Effect.gen(function* () {
