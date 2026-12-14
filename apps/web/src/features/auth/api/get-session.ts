@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
-import { Auth } from "../auth/services/auth.ts";
-import { runtime } from "../runtime.ts";
+import { Auth } from "./auth.ts";
+import { runtime } from "#lib/runtime.ts";
 
 // Who is signed in, or `null`. Fails with `SessionUnavailable`.
 export const sessionQuery = queryOptions({

@@ -1,6 +1,6 @@
 import { LinkUrl } from "@teka/domain";
 import { Effect, Option, Schema } from "effect";
-import { ApiClient } from "../api/api-client.ts";
+import { ApiClient } from "#lib/api-client.ts";
 
 // Saving a link failed. `message` is shown to the user.
 export class SaveLinkFailed extends Schema.TaggedError<SaveLinkFailed>()("SaveLinkFailed", {

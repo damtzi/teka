@@ -4,8 +4,8 @@
 	"private": true,
 	"type": "module",
 	"imports": {
-		"#domain/*": "./src/domain/*.ts",
-		"#queries/*": "./src/queries/*.ts"
+		"#features/*": "./src/features/*",
+		"#lib/*": "./src/lib/*"
 	},
 	"scripts": {
 		"dev": "vite",

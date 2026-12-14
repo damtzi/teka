@@ -3,7 +3,7 @@ import { Api } from "@teka/api";
 import { Effect, Layer, Predicate } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
-import { ApiClient } from "../api/api-client.ts";
+import { ApiClient } from "#lib/api-client.ts";
 import { saveLink, SaveLinkFailed } from "./save-link.ts";
 
 // The real typed client over a fake network: each test answers with what the Worker sends,

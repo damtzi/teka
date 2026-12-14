@@ -1,7 +1,7 @@
 import { Layer, ManagedRuntime } from "effect";
 import { FetchHttpClient } from "effect/http";
-import { ApiClient } from "./api/api-client.ts";
-import { Auth } from "./auth/services/auth.ts";
+import { ApiClient } from "./api-client.ts";
+import { Auth } from "#features/auth/api/auth.ts";
 
 // The bridge from React to Effect (ADR 0005). Query and mutation functions run their Effects
 // here with `runtime.runPromise`, which rejects with the Effect's typed error, such as

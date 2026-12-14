@@ -1,10 +1,10 @@
-import { sessionQuery } from "#queries/get-session";
+import { sessionQuery } from "#features/auth/api/get-session.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Redacted } from "effect";
 import { useState, type FormEvent } from "react";
-import { runtime } from "../../runtime.ts";
-import { Auth } from "../services/auth.ts";
+import { runtime } from "#lib/runtime.ts";
+import { Auth } from "#features/auth/api/auth.ts";
 
 export function AuthForm() {
 	const [mode, setMode] = useState<"signIn" | "signUp">("signIn");

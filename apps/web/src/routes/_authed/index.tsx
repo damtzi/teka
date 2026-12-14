@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Library } from "../../links/components/library.tsx";
+import { Library } from "#features/links/components/library.tsx";
 
 export const Route = createFileRoute("/_authed/")({
 	component: function Home() {

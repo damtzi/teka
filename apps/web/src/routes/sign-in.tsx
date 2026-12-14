@@ -1,6 +1,6 @@
-import { sessionQuery } from "#queries/get-session";
+import { sessionQuery } from "#features/auth/api/get-session.ts";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { AuthForm } from "../auth/components/auth-form.tsx";
+import { AuthForm } from "#features/auth/components/auth-form.tsx";
 
 export const Route = createFileRoute("/sign-in")({
 	beforeLoad: async ({ context }) => {

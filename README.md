@@ -15,7 +15,7 @@ It is a web app first, installable as a PWA. PWA support (`vite-plugin-pwa`) wil
 ## Layout
 
 - `apps/*` — deployable apps.
-  - `apps/web` — the web app (React, Vite, TanStack Router and Query, Tailwind). Routes live in `src/routes`; `src/route-tree.gen.ts` is generated from them. `pnpm --filter @teka/web dev` serves it and proxies `/api` to the local Worker, so run the server's dev task too.
+  - `apps/web` — the web app (React, Vite, TanStack Router and Query, Tailwind). Code is grouped by feature in `src/features/<feature>/{api,components}`, shared setup lives in `src/lib`, and routes in `src/routes` stay thin; `src/route-tree.gen.ts` is generated from them. `#features/*` and `#lib/*` imports (`package.json#imports`) resolve into `src/`. `pnpm --filter @teka/web dev` serves it and proxies `/api` to the local Worker, so run the server's dev task too.
   - `apps/server` — the Cloudflare Worker and its D1 database, defined in `alchemy.run.ts`. SQL migrations live in `migrations/`. `pnpm --filter @teka/server dev` runs it locally with Alchemy (workerd and a local D1, no Cloudflare account needed). The Worker also serves the web app's build (`apps/web/dist`, from `pnpm --filter @teka/web build`) with SPA fallback; `alchemy dev` reads the build when it starts, so restart it after rebuilding.
 - `packages/*` — shared packages.
   - `packages/domain` — domain schemas, errors and service interfaces, with no HTTP or database code (ADR 0001).

@@ -1,8 +1,13 @@
-import { LinksUnavailable } from "#domain/links";
 import { infiniteQueryOptions } from "@tanstack/react-query";
-import { Effect } from "effect";
-import { ApiClient } from "../api/api-client.ts";
-import { runtime } from "../runtime.ts";
+import { Effect, Schema } from "effect";
+import { ApiClient } from "#lib/api-client.ts";
+import { runtime } from "#lib/runtime.ts";
+
+// The list couldn't be loaded, such as when the network or the Worker is down.
+export class LinksUnavailable extends Schema.TaggedError<LinksUnavailable>()(
+	"LinksUnavailable",
+	{}
+) {}
 
 // The signed-in user's links, newest first, one page per "Load more". Fails with
 // `InvalidCursor`, `Unauthorized` or `LinksUnavailable`.

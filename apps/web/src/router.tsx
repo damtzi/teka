@@ -1,7 +1,7 @@
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { Predicate } from "effect";
-import { sessionQuery } from "#queries/get-session";
+import { sessionQuery } from "#features/auth/api/get-session.ts";
 import { routeTree } from "./route-tree.gen.ts";
 
 // The API answered 401: the session ended, such as by signing out in another tab. Refetching

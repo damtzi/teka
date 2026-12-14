@@ -1,9 +1,9 @@
-import { listLinksQuery } from "#queries/list-links";
+import { listLinksQuery } from "#features/links/api/list-links.ts";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Predicate } from "effect";
 import { useState, type FormEvent } from "react";
-import { runtime } from "../../runtime.ts";
-import { saveLink } from "../save-link.ts";
+import { runtime } from "#lib/runtime.ts";
+import { saveLink } from "#features/links/api/save-link.ts";
 
 export function Library({ userId }: { readonly userId: string }) {
 	const [url, setUrl] = useState("");

@@ -1,8 +1,8 @@
-import { sessionQuery } from "#queries/get-session";
+import { sessionQuery } from "#features/auth/api/get-session.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Outlet, redirect, useRouter } from "@tanstack/react-router";
-import { Auth } from "../auth/services/auth.ts";
-import { runtime } from "../runtime.ts";
+import { Auth } from "#features/auth/api/auth.ts";
+import { runtime } from "#lib/runtime.ts";
 
 // The pages that need an account. Signed-out visitors go to the sign-in page.
 export const Route = createFileRoute("/_authed")({

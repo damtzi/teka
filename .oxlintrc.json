@@ -12,5 +12,5 @@
 		"typescript/no-explicit-any": "warn",
 		"no-unused-vars": ["warn", { "argsIgnorePattern": "^_" }]
 	},
-	"ignorePatterns": [".agents"]
+	"ignorePatterns": [".agents", "**/route-tree.gen.ts"]
 }
