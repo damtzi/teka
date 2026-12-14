@@ -4,5 +4,5 @@
 	"trailingComma": "none",
 	"printWidth": 100,
 	"sortPackageJson": false,
-	"ignorePatterns": [".agents", "pnpm-lock.yaml", "**/route-tree.gen.ts"]
+	"ignorePatterns": [".agents", "pnpm-lock.yaml", "**/route-tree.gen.ts", "**/theme.gen.css"]
 }

@@ -1,0 +1,162 @@
+---
+version: alpha
+name: Teka
+description: A calm, personal library for saved links. Mostly white space and gray text, one cobalt accent used sparingly.
+colors:
+  neutral:
+    "0": "oklch(1 0 0)"
+    "50": "oklch(0.985 0 0)"
+    "200": "oklch(0.922 0 0)"
+    "400": "oklch(0.708 0 0)"
+    "450": "oklch(0.62 0 0)"
+    "500": "oklch(0.556 0 0)"
+    "600": "oklch(0.439 0 0)"
+    "800": "oklch(0.269 0 0)"
+    "900": "oklch(0.205 0 0)"
+    "950": "oklch(0.145 0 0)"
+    "975": "oklch(0.12 0 0)"
+  cobalt:
+    "400": "oklch(0.68 0.14 259.7)"
+    "600": "oklch(0.428 0.172 259.7)"
+  red:
+    "400": "oklch(0.704 0.19 22)"
+    "600": "oklch(0.55 0.224 27)"
+  light:
+    surface-page: "{colors.neutral.0}"
+    surface-raised: "{colors.neutral.0}"
+    surface-sunken: "{colors.neutral.50}"
+    content-primary: "{colors.neutral.950}"
+    content-secondary: "{colors.neutral.600}"
+    content-tertiary: "{colors.neutral.500}"
+    content-on-accent: "{colors.neutral.0}"
+    border-default: "{colors.neutral.200}"
+    border-strong: "{colors.neutral.400}"
+    accent: "{colors.cobalt.600}"
+    danger: "{colors.red.600}"
+  dark:
+    surface-page: "{colors.neutral.950}"
+    surface-raised: "{colors.neutral.900}"
+    surface-sunken: "{colors.neutral.975}"
+    content-primary: "{colors.neutral.50}"
+    content-secondary: "{colors.neutral.400}"
+    content-tertiary: "{colors.neutral.450}"
+    content-on-accent: "{colors.neutral.950}"
+    border-default: "{colors.neutral.800}"
+    border-strong: "{colors.neutral.600}"
+    accent: "{colors.cobalt.400}"
+    danger: "{colors.red.400}"
+fonts:
+  sans: '"Geist Variable", ui-sans-serif, system-ui, sans-serif'
+typography:
+  xs: { fontFamily: "{fonts.sans}", fontSize: 0.75rem, lineHeight: 1rem }
+  sm: { fontFamily: "{fonts.sans}", fontSize: 0.875rem, lineHeight: 1.25rem }
+  base: { fontFamily: "{fonts.sans}", fontSize: 1rem, lineHeight: 1.5rem }
+  lg: { fontFamily: "{fonts.sans}", fontSize: 1.25rem, lineHeight: 1.75rem }
+  xl: { fontFamily: "{fonts.sans}", fontSize: 1.75rem, lineHeight: 2.25rem }
+rounded:
+  sm: 4px
+  md: 6px
+  lg: 10px
+shadows:
+  raised: "0 1px 2px 0 oklch(0 0 0 / 6%)"
+  overlay: "0 8px 24px -4px oklch(0 0 0 / 12%), 0 2px 6px -2px oklch(0 0 0 / 8%)"
+motion:
+  fast: { duration: 150ms, timingFunction: "cubic-bezier(0.23, 1, 0.32, 1)" }
+  slow: { duration: 250ms, timingFunction: "cubic-bezier(0.23, 1, 0.32, 1)" }
+# shadcn's names, kept working so `shadcn add` output still renders. The validator flags them:
+# rename to the role on the right when a component comes in.
+deprecated:
+  background: surface-page
+  foreground: content-primary
+  card: surface-raised
+  card-foreground: content-primary
+  popover: surface-raised
+  popover-foreground: content-primary
+  primary: accent
+  primary-foreground: content-on-accent
+  secondary: surface-sunken
+  secondary-foreground: content-primary
+  muted: surface-sunken
+  muted-foreground: content-secondary
+  destructive: danger
+  border: border-default
+  input: border-strong
+  ring: accent
+---
+
+# Teka
+
+## Overview
+
+Teka is personal software: one person's library of saved links, also shown as a portfolio piece. It should feel calm and quiet, like Are.na or Shiori: generous white space, gray text doing most of the work, and one cobalt accent kept for the thing you act on. Screens are for reading and saving, not dense data work.
+
+Light and dark follow the system setting (`prefers-color-scheme`). Each role points at a different primitive per mode, so components never use `dark:`.
+
+## Colors
+
+Primitives (`neutral.*`, `cobalt.*`, `red.*`) are scale names with no meaning. Components use roles only, as Tailwind classes such as `bg-surface-page` and `text-content-secondary`. Every content role passes 4.5:1 on every surface, in both modes.
+
+- **surface-page**: The app background.
+  - Use: `<body>`, full-page layouts.
+- **surface-raised**: Anything that sits above the page.
+  - Use: Cards, popovers, dialogs, menus.
+- **surface-sunken**: Areas set into the page.
+  - Use: Input fields, wells, code blocks, hover fills on quiet controls.
+- **content-primary**: The main text.
+  - Use: Body text, titles, link titles in the library.
+- **content-secondary**: Supporting text that is still read.
+  - Use: Descriptions, link hostnames, helper text.
+- **content-tertiary**: Short labels and metadata. Closest to the 4.5:1 limit (4.53 on sunken, light mode).
+  - Use: Field labels, timestamps, counts.
+- **content-on-accent**: Text and icons on an `accent` fill.
+  - Use: The label of a primary Button.
+- **border-default**: Quiet separation.
+  - Use: Dividers, card edges, list separators.
+- **border-strong**: Edges that must be seen. Decorative contrast only (2.3 to 2.6:1).
+  - Use: Input outlines, outline Buttons.
+- **accent**: Cobalt (#0047AB in light mode). The one thing to act on.
+  - Use: Primary Button fill, links, focus rings.
+- **danger**: Errors and destructive actions.
+  - Use: Error messages, delete actions, invalid field outlines.
+
+Deprecated: the shadcn names in `deprecated` (front matter) still work as aliases of the roles above. Rename them when a component comes in from `shadcn add`. shadcn's own `accent` (a light gray) is not an alias: in Teka, `accent` is cobalt. Replace shadcn's `bg-accent` with `bg-surface-sunken`.
+
+## Typography
+
+One family, Geist (`font-sans`), loaded from `@fontsource-variable/geist`. Five sizes, as Tailwind's `text-*` classes:
+
+- **xl** (28px): The page title, once per screen.
+- **lg** (20px): Section headings.
+- **base** (16px): Body text and link titles.
+- **sm** (14px): Controls, helper text, secondary lines.
+- **xs** (12px): Metadata and small labels.
+
+## Layout
+
+Tailwind's default spacing scale (`p-4`, `gap-2`, …). No project tokens: spacing is chosen per layout, not per role.
+
+## Elevation & Depth
+
+Depth comes mostly from surfaces and borders. Shadows are light, and only for things above the page.
+
+- **shadow-raised**: Cards that lift slightly off the page.
+- **shadow-overlay**: Popovers, menus and dialogs.
+
+## Shapes
+
+Small radii, to keep it calm.
+
+- **rounded-sm** (4px): Small controls, tags.
+- **rounded-md** (6px): Inputs, small buttons.
+- **rounded-lg** (10px): Buttons, cards, dialogs.
+
+## Motion & Micro-interaction
+
+One strong ease-out curve. `transition` alone uses `fast`.
+
+- **fast** (150ms, `duration-fast ease-fast`): Hover, press, focus.
+- **slow** (250ms, `duration-slow ease-slow`): Opening and closing popovers and dialogs.
+
+## Components
+
+Reusable components live in `apps/web/src/components/ui`. Each has a `*.meta.ts` next to it with when not to use it.
