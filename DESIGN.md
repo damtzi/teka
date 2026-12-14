@@ -159,4 +159,6 @@ One strong ease-out curve. `transition` alone uses `fast`.
 
 ## Components
 
-Reusable components live in `apps/web/src/components/ui`. Each has a `*.meta.ts` next to it with when not to use it.
+Reusable components live in `apps/web/src/components/ui`, and nowhere else. Each has a `*.meta.ts` next to it (shape: `apps/web/src/lib/component-meta.ts`) with when not to use it, its limits and the canonical call. Read it before using the component.
+
+- **Button** → `@apps/web/src/components/ui/button.meta.ts`: actions and form submits. Variants `default` (cobalt, one per file), `outline`, `secondary`, `ghost`, `destructive`. No link variant: navigation is a `<Link>`.
