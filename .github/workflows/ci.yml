@@ -39,6 +39,9 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Check the design system
+        run: pnpm ds:validate --ci
+
       - name: Check formatting
         run: pnpm format:check
 

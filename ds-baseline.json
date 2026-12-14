@@ -1,0 +1,17 @@
+{
+	"apps/web/src/features/auth/components/auth-form.tsx": {
+		"raw-element": {
+			"<button>": 2
+		}
+	},
+	"apps/web/src/features/links/components/library.tsx": {
+		"raw-element": {
+			"<button>": 3
+		}
+	},
+	"apps/web/src/routes/_authed.tsx": {
+		"raw-element": {
+			"<button>": 1
+		}
+	}
+}

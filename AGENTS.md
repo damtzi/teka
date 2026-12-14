@@ -17,3 +17,9 @@ Teka is a learning project: the owner is a frontend-leaning developer learning E
 - Explain each new concept (Effect APIs, HTTP, SQL, auth, infrastructure) in plain language with a small concrete example when it first comes up, without waiting to be asked. Say whether it is standard practice or specific to this project.
 - Keep explanations short and offer to go deeper.
 - At the end of a slice, write a short artifact with the concepts and questions from that slice.
+
+## Design system
+
+Before writing UI, read `DESIGN.md` and the `*.meta.ts` of each component you use. Use roles only (`bg-surface-page`, `text-content-secondary`), never raw colors, Tailwind palette classes or arbitrary values. To change a token, edit `DESIGN.md` and run `pnpm ds:theme`.
+
+`scripts/ds-validate.ts` runs after every edit (hooks in `.claude/settings.json`, `.pi/extensions/` and `.amp/plugins/`) and in CI. Fix the errors it returns before moving on. Before finishing UI work, run `pnpm ds:validate`; if it lowers `ds-baseline.json`, commit that with the fix.
