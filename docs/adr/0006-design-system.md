@@ -1,7 +1,7 @@
 # 6. Design system with job-named roles, enforced by checks
 
-- Status: Proposed
-- Date: 2026-12-15
+- Status: Accepted
+- Date: 2026-12-18
 
 ## Context
 
