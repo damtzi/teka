@@ -16,6 +16,10 @@ export const buttonMeta = {
 	aliases: ["CTA", "action", "submit"],
 	replaces: ["button"],
 	example: '<Button type="submit">Save</Button>',
+	// Icons are lucide-react children. `data-icon` trims the padding on the icon's side; the button sizes
+	// and colors the svg, so pass no size or color classes:
+	// <Button><Plus data-icon="inline-start" />Add link</Button>
+	// <Button variant="outline">Open<ExternalLink data-icon="inline-end" /></Button>
 	// Layout only, like `shadcn/no-restyle`'s `allow: ["layout"]`. `button.tsx` types `style` from this.
 	allowedStyles: [
 		"margin",
