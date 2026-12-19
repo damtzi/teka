@@ -25,7 +25,8 @@
 	--content-tertiary: var(--neutral-500);
 	--content-on-accent: var(--neutral-0);
 	--border-default: var(--neutral-200);
-	--border-strong: var(--neutral-400);
+	--border-strong: color-mix(in oklch, var(--neutral-950) 22%, transparent);
+	--fill-subtle: color-mix(in oklch, var(--neutral-950) 8%, transparent);
 	--accent: var(--cobalt-500);
 	--accent-fill: var(--cobalt-500);
 	--danger: var(--red-600);
@@ -58,7 +59,8 @@
 		--content-tertiary: var(--neutral-450);
 		--content-on-accent: var(--neutral-0);
 		--border-default: var(--neutral-800);
-		--border-strong: var(--neutral-600);
+		--border-strong: color-mix(in oklch, var(--neutral-50) 22%, transparent);
+		--fill-subtle: color-mix(in oklch, var(--neutral-50) 8%, transparent);
 		--accent: var(--cobalt-400);
 		--accent-fill: var(--cobalt-500);
 		--danger: var(--red-400);
@@ -75,6 +77,7 @@
 	--color-content-on-accent: var(--content-on-accent);
 	--color-border-default: var(--border-default);
 	--color-border-strong: var(--border-strong);
+	--color-fill-subtle: var(--fill-subtle);
 	--color-accent: var(--accent);
 	--color-accent-fill: var(--accent-fill);
 	--color-danger: var(--danger);

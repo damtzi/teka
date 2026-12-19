@@ -30,7 +30,8 @@ colors:
     content-tertiary: "{colors.neutral.500}"
     content-on-accent: "{colors.neutral.0}"
     border-default: "{colors.neutral.200}"
-    border-strong: "{colors.neutral.400}"
+    border-strong: "color-mix(in oklch, {colors.neutral.950} 22%, transparent)"
+    fill-subtle: "color-mix(in oklch, {colors.neutral.950} 8%, transparent)"
     accent: "{colors.cobalt.500}"
     accent-fill: "{colors.cobalt.500}"
     danger: "{colors.red.600}"
@@ -43,7 +44,8 @@ colors:
     content-tertiary: "{colors.neutral.450}"
     content-on-accent: "{colors.neutral.0}"
     border-default: "{colors.neutral.800}"
-    border-strong: "{colors.neutral.600}"
+    border-strong: "color-mix(in oklch, {colors.neutral.50} 22%, transparent)"
+    fill-subtle: "color-mix(in oklch, {colors.neutral.50} 8%, transparent)"
     accent: "{colors.cobalt.400}"
     accent-fill: "{colors.cobalt.500}"
     danger: "{colors.red.400}"
@@ -103,7 +105,7 @@ Primitives (`neutral.*`, `cobalt.*`, `red.*`) are scale names with no meaning. C
 - **surface-raised**: Anything that sits above the page.
   - Use: Cards, popovers, dialogs, menus.
 - **surface-sunken**: Areas set into the page.
-  - Use: Input fields, wells, code blocks, hover fills on quiet controls.
+  - Use: Input fields, wells, code blocks. For control fills and hovers use `fill-subtle`.
 - **content-primary**: The main text.
   - Use: Body text, titles, link titles in the library.
 - **content-secondary**: Supporting text that is still read.
@@ -114,8 +116,10 @@ Primitives (`neutral.*`, `cobalt.*`, `red.*`) are scale names with no meaning. C
   - Use: The label of a primary Button.
 - **border-default**: Quiet separation.
   - Use: Dividers, card edges, list separators.
-- **border-strong**: Edges that must be seen. Decorative contrast only (2.3 to 2.6:1).
-  - Use: Input outlines, outline Buttons.
+- **border-strong**: Edges of controls. `content-primary` at 22% over whatever is behind it, so it is equally visible on every surface (1.65 to 1.99:1). Decorative contrast only: the label or placeholder carries the meaning.
+  - Use: Outline Buttons, input outlines.
+- **fill-subtle**: A quiet fill for controls. `content-primary` at 8%, so it lifts off every surface in both modes (1.16 to 1.24:1), unlike `surface-sunken`, which is darker than the page in dark mode.
+  - Use: Secondary Button fill, hover on outline and ghost Buttons. Not for surfaces: it is translucent, so text contrast depends on what is behind it.
 - **accent**: Cobalt as text and lines: #1E62CE in light, #4380E4 in dark. Lightness moves only 9 points (L 52 to 61) so it reads as one blue, while passing 4.5:1 on every surface (lowest 4.65 on dark raised).
   - Use: Links, accent text and icons, focus rings.
 - **accent-fill**: The cobalt for filled shapes. The same #1E62CE in both modes, so the primary action looks identical in light and dark. Against the dark page it is 3.5:1, above the 3:1 a control needs.

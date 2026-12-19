@@ -17,10 +17,10 @@ const buttonVariants = cva(
 				default:
 					"border-[color-mix(in_srgb,var(--accent-fill),black_8%)] bg-linear-to-b from-[color-mix(in_oklch,var(--accent-fill),white_8%)] to-accent-fill text-content-on-accent shadow-[inset_0_0_1px_1px_rgb(255_255_255/0.18),0_2px_2px_rgb(0_0_0/0.04)] hover:brightness-95",
 				outline:
-					"border-border-strong bg-surface-page text-content-primary hover:bg-surface-sunken aria-expanded:bg-surface-sunken",
+					"border-border-strong bg-transparent text-content-primary hover:bg-fill-subtle aria-expanded:bg-fill-subtle",
 				secondary:
-					"bg-surface-sunken text-content-primary hover:bg-[color-mix(in_oklch,var(--surface-sunken),var(--content-primary)_5%)] aria-expanded:bg-surface-sunken",
-				ghost: "text-content-primary hover:bg-surface-sunken aria-expanded:bg-surface-sunken",
+					"bg-fill-subtle text-content-primary hover:bg-[color-mix(in_oklch,var(--content-primary)_12%,transparent)] aria-expanded:bg-[color-mix(in_oklch,var(--content-primary)_12%,transparent)]",
+				ghost: "text-content-primary hover:bg-fill-subtle aria-expanded:bg-fill-subtle",
 				destructive:
 					"bg-danger/10 text-danger hover:bg-danger/20 focus-visible:border-danger/40 focus-visible:ring-danger/20"
 			},
