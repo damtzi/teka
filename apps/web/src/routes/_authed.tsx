@@ -30,7 +30,8 @@ function Authed() {
 		}
 	});
 	return (
-		<div>
+		// p-4 stands in for the body padding the unstyled library had, until it is redesigned.
+		<div className="p-4">
 			<header>
 				<p>Signed in as {session.user.email}</p>
 				<button type="button" disabled={signOut.isPending} onClick={() => signOut.mutate()}>

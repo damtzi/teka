@@ -8,5 +8,5 @@ export const Route = createFileRoute("/sign-in")({
 			throw redirect({ to: "/" });
 		}
 	},
-	component: AuthForm
+	component: () => <AuthForm mode="signIn" />
 });

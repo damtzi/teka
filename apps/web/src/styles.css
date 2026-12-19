@@ -14,11 +14,9 @@
 	}
 }
 
-/* Just enough to make forms usable over Tailwind's reset, until the app is styled. */
+/* Just enough to make the unstyled pages usable over Tailwind's reset, until each is styled.
+   Elements from components/ui carry `data-slot` and are skipped. Remove once the library is done. */
 @layer base {
-	body {
-		padding: 1rem;
-	}
 	h1 {
 		font-size: 1.5rem;
 		font-weight: 600;
@@ -33,16 +31,16 @@
 	li {
 		margin-block: 0.25rem;
 	}
-	label {
+	label:not([data-slot]) {
 		display: block;
 		margin-block: 0.5rem;
 	}
-	input,
-	button {
+	input:not([data-slot]),
+	button:not([data-slot]) {
 		border: 1px solid;
 		padding: 0.125rem 0.5rem;
 	}
-	button:disabled {
+	button:not([data-slot]):disabled {
 		opacity: 0.5;
 	}
 }
