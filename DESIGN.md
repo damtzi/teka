@@ -16,8 +16,8 @@ colors:
     "950": "oklch(0.145 0 0)"
     "975": "oklch(0.12 0 0)"
   cobalt:
-    "400": "oklch(0.68 0.14 259.7)"
-    "600": "oklch(0.428 0.172 259.7)"
+    "400": "oklch(0.61 0.165 259.7)"
+    "500": "oklch(0.52 0.18 259.7)"
   red:
     "400": "oklch(0.704 0.19 22)"
     "600": "oklch(0.55 0.224 27)"
@@ -31,7 +31,8 @@ colors:
     content-on-accent: "{colors.neutral.0}"
     border-default: "{colors.neutral.200}"
     border-strong: "{colors.neutral.400}"
-    accent: "{colors.cobalt.600}"
+    accent: "{colors.cobalt.500}"
+    accent-fill: "{colors.cobalt.500}"
     danger: "{colors.red.600}"
   dark:
     surface-page: "{colors.neutral.950}"
@@ -40,10 +41,11 @@ colors:
     content-primary: "{colors.neutral.50}"
     content-secondary: "{colors.neutral.400}"
     content-tertiary: "{colors.neutral.450}"
-    content-on-accent: "{colors.neutral.950}"
+    content-on-accent: "{colors.neutral.0}"
     border-default: "{colors.neutral.800}"
     border-strong: "{colors.neutral.600}"
     accent: "{colors.cobalt.400}"
+    accent-fill: "{colors.cobalt.500}"
     danger: "{colors.red.400}"
 fonts:
   sans: '"Geist Variable", ui-sans-serif, system-ui, sans-serif'
@@ -72,7 +74,7 @@ deprecated:
   card-foreground: content-primary
   popover: surface-raised
   popover-foreground: content-primary
-  primary: accent
+  primary: accent-fill
   primary-foreground: content-on-accent
   secondary: surface-sunken
   secondary-foreground: content-primary
@@ -90,7 +92,7 @@ deprecated:
 
 Teka is personal software: one person's library of saved links, also shown as a portfolio piece. It should feel calm and quiet, like Are.na or Shiori: generous white space, gray text doing most of the work, and one cobalt accent kept for the thing you act on. Screens are for reading and saving, not dense data work.
 
-Light and dark follow the system setting (`prefers-color-scheme`). Each role points at a different primitive per mode, so components never use `dark:`.
+Light and dark follow the system setting (`prefers-color-scheme`). Each role can point at a different primitive per mode, so components never use `dark:`.
 
 ## Colors
 
@@ -108,14 +110,16 @@ Primitives (`neutral.*`, `cobalt.*`, `red.*`) are scale names with no meaning. C
   - Use: Descriptions, link hostnames, helper text.
 - **content-tertiary**: Short labels and metadata. Closest to the 4.5:1 limit (4.53 on sunken, light mode).
   - Use: Field labels, timestamps, counts.
-- **content-on-accent**: Text and icons on an `accent` fill.
+- **content-on-accent**: Text and icons on an `accent-fill`. White in both modes (5.66:1).
   - Use: The label of a primary Button.
 - **border-default**: Quiet separation.
   - Use: Dividers, card edges, list separators.
 - **border-strong**: Edges that must be seen. Decorative contrast only (2.3 to 2.6:1).
   - Use: Input outlines, outline Buttons.
-- **accent**: Cobalt (#0047AB in light mode). The one thing to act on.
-  - Use: Primary Button fill, links, focus rings.
+- **accent**: Cobalt as text and lines: #1E62CE in light, #4380E4 in dark. Lightness moves only 9 points (L 52 to 61) so it reads as one blue, while passing 4.5:1 on every surface (lowest 4.65 on dark raised).
+  - Use: Links, accent text and icons, focus rings.
+- **accent-fill**: The cobalt for filled shapes. The same #1E62CE in both modes, so the primary action looks identical in light and dark. Against the dark page it is 3.5:1, above the 3:1 a control needs.
+  - Use: Primary Button fill, selected states. Hover with `/90` (4.67:1 under the label); lower opacity drops below 4.5:1 in light mode.
 - **danger**: Errors and destructive actions.
   - Use: Error messages, delete actions, invalid field outlines.
 

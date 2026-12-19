@@ -11,7 +11,7 @@ const buttonVariants = cva(
 	{
 		variants: {
 			variant: {
-				default: "bg-accent text-content-on-accent hover:bg-accent/80",
+				default: "bg-accent-fill text-content-on-accent hover:bg-accent-fill/90",
 				outline:
 					"border-border-strong bg-surface-page text-content-primary hover:bg-surface-sunken aria-expanded:bg-surface-sunken",
 				secondary:
