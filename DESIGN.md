@@ -78,7 +78,7 @@ deprecated:
   popover-foreground: content-primary
   primary: accent-fill
   primary-foreground: content-on-accent
-  secondary: surface-sunken
+  secondary: fill-subtle
   secondary-foreground: content-primary
   muted: surface-sunken
   muted-foreground: content-secondary
@@ -127,7 +127,7 @@ Primitives (`neutral.*`, `cobalt.*`, `red.*`) are scale names with no meaning. C
 - **danger**: Errors and destructive actions.
   - Use: Error messages, delete actions, invalid field outlines.
 
-Deprecated: the shadcn names in `deprecated` (front matter) still work as aliases of the roles above. Rename them when a component comes in from `shadcn add`. shadcn's own `accent` (a light gray) is not an alias: in Teka, `accent` is cobalt. Replace shadcn's `bg-accent` with `bg-surface-sunken`.
+Deprecated: the shadcn names in `deprecated` (front matter) still work as aliases of the roles above. Rename them when a component comes in from `shadcn add`. shadcn's own `accent` (a light gray) is not an alias: in Teka, `accent` is cobalt. Replace shadcn's `bg-accent` (its hover and highlight fill) with `bg-fill-subtle`. shadcn's `secondary` is a control fill, so it maps to `fill-subtle`; `muted` is a background area, so it stays `surface-sunken`.
 
 ## Typography
 

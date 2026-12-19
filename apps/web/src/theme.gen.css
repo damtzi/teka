@@ -39,7 +39,7 @@
 	--popover-foreground: var(--content-primary);
 	--primary: var(--accent-fill);
 	--primary-foreground: var(--content-on-accent);
-	--secondary: var(--surface-sunken);
+	--secondary: var(--fill-subtle);
 	--secondary-foreground: var(--content-primary);
 	--muted: var(--surface-sunken);
 	--muted-foreground: var(--content-secondary);
