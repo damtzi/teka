@@ -27,3 +27,26 @@ export type ComponentMeta = {
 	/** Keys callers may pass in `style`. */
 	readonly allowedStyles?: ReadonlyArray<string>;
 };
+
+/** The `style` keys that only place a component in its parent's layout, for `allowedStyles`. */
+export const layoutStyles = [
+	"margin",
+	"marginBlock",
+	"marginInline",
+	"marginTop",
+	"marginRight",
+	"marginBottom",
+	"marginLeft",
+	"width",
+	"minWidth",
+	"maxWidth",
+	"flex",
+	"flexGrow",
+	"flexShrink",
+	"flexBasis",
+	"alignSelf",
+	"justifySelf",
+	"order",
+	"gridColumn",
+	"gridRow"
+] as const;
