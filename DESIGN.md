@@ -119,7 +119,7 @@ Primitives (`neutral.*`, `cobalt.*`, `red.*`) are scale names with no meaning. C
 - **accent**: Cobalt as text and lines: #1E62CE in light, #4380E4 in dark. Lightness moves only 9 points (L 52 to 61) so it reads as one blue, while passing 4.5:1 on every surface (lowest 4.65 on dark raised).
   - Use: Links, accent text and icons, focus rings.
 - **accent-fill**: The cobalt for filled shapes. The same #1E62CE in both modes, so the primary action looks identical in light and dark. Against the dark page it is 3.5:1, above the 3:1 a control needs.
-  - Use: Primary Button fill, selected states. Hover with `/90` (4.67:1 under the label); lower opacity drops below 4.5:1 in light mode.
+  - Use: Primary Button fill, selected states. To show hover, darken it (the primary Button uses `brightness-95`). Lightening or lowering opacity drops the label under 4.5:1 in light mode.
 - **danger**: Errors and destructive actions.
   - Use: Error messages, delete actions, invalid field outlines.
 
@@ -142,6 +142,8 @@ Tailwind's default spacing scale (`p-4`, `gap-2`, …). No project tokens: spaci
 ## Elevation & Depth
 
 Depth comes mostly from surfaces and borders. Shadows are light, and only for things above the page.
+
+The primary Button is the one textured element, so the main action stands out on a quiet screen: a gradient from `accent-fill` 8% lighter at the top, a 1px edge 8% darker, a soft white inner glow and a 2px lift. Its label stays at 4.78:1 or more. Do not add gradients, glows or inner highlights anywhere else; other controls stay flat.
 
 - **shadow-raised**: Cards that lift slightly off the page.
 - **shadow-overlay**: Popovers, menus and dialogs.

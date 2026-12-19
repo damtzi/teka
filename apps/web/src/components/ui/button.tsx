@@ -11,7 +11,11 @@ const buttonVariants = cva(
 	{
 		variants: {
 			variant: {
-				default: "bg-accent-fill text-content-on-accent hover:bg-accent-fill/90",
+				// The one textured element (DESIGN.md, Elevation & Depth): a gradient 8% lighter at the top, a
+				// 1px edge 8% darker, a soft inner glow and a 2px lift. Hover darkens: lightening would drop
+				// the label under 4.5:1.
+				default:
+					"border-[color-mix(in_srgb,var(--accent-fill),black_8%)] bg-linear-to-b from-[color-mix(in_oklch,var(--accent-fill),white_8%)] to-accent-fill text-content-on-accent shadow-[inset_0_0_1px_1px_rgb(255_255_255/0.18),0_2px_2px_rgb(0_0_0/0.04)] hover:brightness-95",
 				outline:
 					"border-border-strong bg-surface-page text-content-primary hover:bg-surface-sunken aria-expanded:bg-surface-sunken",
 				secondary:
