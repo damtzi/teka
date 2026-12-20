@@ -22,6 +22,7 @@ colors:
     "400": "oklch(0.704 0.19 22)"
     "600": "oklch(0.55 0.224 27)"
   light:
+    surface-frame: "{colors.neutral.50}"
     surface-page: "{colors.neutral.0}"
     surface-raised: "{colors.neutral.0}"
     surface-sunken: "{colors.neutral.50}"
@@ -36,6 +37,7 @@ colors:
     accent-fill: "{colors.cobalt.500}"
     danger: "{colors.red.600}"
   dark:
+    surface-frame: "{colors.neutral.975}"
     surface-page: "{colors.neutral.950}"
     surface-raised: "{colors.neutral.900}"
     surface-sunken: "{colors.neutral.975}"
@@ -100,8 +102,10 @@ Light and dark follow the system setting (`prefers-color-scheme`). Each role can
 
 Primitives (`neutral.*`, `cobalt.*`, `red.*`) are scale names with no meaning. Components use roles only, as Tailwind classes such as `bg-surface-page` and `text-content-secondary`. Every content role passes 4.5:1 on every surface, in both modes.
 
-- **surface-page**: The app background.
-  - Use: `<body>`, full-page layouts.
+- **surface-frame**: The app frame behind the main panel. Darker than `surface-page` in both modes, so the panel reads as raised. Same primitives as `surface-sunken`, but a different job: the frame holds the panel, sunken areas sit inside it.
+  - Use: `<body>`, the top bar and the inset sidebar (see Layout).
+- **surface-page**: The main panel, where the page content lives. Pages without the app shell (sign-in, sign-up) use it as their background.
+  - Use: The main panel, full-page layouts outside the shell.
 - **surface-raised**: Anything that sits above the page.
   - Use: Cards, popovers, dialogs, menus.
 - **surface-sunken**: Areas set into the page.
@@ -143,13 +147,21 @@ One family, Geist (`font-sans`), loaded from `@fontsource-variable/geist`. Five 
 
 Tailwind's default spacing scale (`p-4`, `gap-2`, …). No project tokens: spacing is chosen per layout, not per role.
 
+Signed-in pages share one app shell, on `surface-frame`:
+
+- **Top bar** (48px): the logo and "Teka" on the left, the search trigger (opens the command menu, `/`) in the center, the primary "Save link" Button on the right. It is the one primary Button on every signed-in screen.
+- **Inset sidebar** (232px): navigation, Folders, Tags, then Settings and the account at the bottom. No background or border of its own: shadcn's Sidebar with `variant="inset"`.
+- **Main panel**: `surface-page`, `rounded-lg`, a `border-default` hairline and `shadow-raised`, with an 8px gap to the right and bottom edges. Lists, the reader and settings live inside it.
+
+Focus mode hides the top bar and the sidebar. Sign-in and sign-up have no shell.
+
 ## Elevation & Depth
 
 Depth comes mostly from surfaces and borders. Shadows are light, and only for things above the page.
 
 The primary Button is the one textured element, so the main action stands out on a quiet screen: a gradient from `accent-fill` 8% lighter at the top, a 1px edge 8% darker, a soft white inner glow and a 2px lift. Its label stays at 4.78:1 or more. Do not add gradients, glows or inner highlights anywhere else; other controls stay flat.
 
-- **shadow-raised**: Cards that lift slightly off the page.
+- **shadow-raised**: Cards that lift slightly off the page, and the main panel off the frame.
 - **shadow-overlay**: Popovers, menus and dialogs.
 
 ## Shapes

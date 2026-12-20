@@ -17,6 +17,7 @@
 	--cobalt-500: oklch(0.52 0.18 259.7);
 	--red-400: oklch(0.704 0.19 22);
 	--red-600: oklch(0.55 0.224 27);
+	--surface-frame: var(--neutral-50);
 	--surface-page: var(--neutral-0);
 	--surface-raised: var(--neutral-0);
 	--surface-sunken: var(--neutral-50);
@@ -51,6 +52,7 @@
 
 @media (prefers-color-scheme: dark) {
 	:root {
+		--surface-frame: var(--neutral-975);
 		--surface-page: var(--neutral-950);
 		--surface-raised: var(--neutral-900);
 		--surface-sunken: var(--neutral-975);
@@ -68,6 +70,7 @@
 }
 
 @theme inline {
+	--color-surface-frame: var(--surface-frame);
 	--color-surface-page: var(--surface-page);
 	--color-surface-raised: var(--surface-raised);
 	--color-surface-sunken: var(--surface-sunken);
