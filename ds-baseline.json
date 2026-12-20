@@ -1,4 +1,9 @@
 {
+	"apps/web/src/components/ui/sidebar.tsx": {
+		"raw-element": {
+			"<button>": 1
+		}
+	},
 	"apps/web/src/features/links/components/library.tsx": {
 		"raw-element": {
 			"<button>": 3,
