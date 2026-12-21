@@ -24,15 +24,19 @@ Frontend only. The signed-in layout (`routes/_authed.tsx`) becomes the shell fro
 
 Done when: signed in, the app shows the shell in light and dark; saving from the popover works and shows errors inside it; `pnpm ds:validate` passes.
 
-### 2. Home list and reader route
+### 2. Home list, reader route and the responsive layout
 
+- Responsive from the start: the shell (top bar, sidebar, main panel, save popover, search), the list and the reader are designed in Paper and built for phone, tablet and desktop widths together. `DESIGN.md` gains a Responsive section (breakpoints, what each region does at each width, touch targets).
+- Unfinished pages (Favorites, Notes, Archived, Settings) stay in the sidebar as "coming soon" until their stage builds them.
+- Home stays a single list column.
 - Home is the list column (`SavedItem` rows grouped by date: Today, Yesterday, Earlier) from `list`, with "Load more" or infinite scroll.
 - `/links/$linkId` opens a link: toolbar (close, previous, next, open original, details panel toggle, focus mode), and the details panel with what exists (source, saved date). The article area shows "Reader view comes in stage 3" and a link to the original.
 - New endpoint `GET /links/:id` (404 when it is not the user's).
-- Keyboard: `j`/`k` move through the list, `/` opens search (an empty command menu for now), `Esc` closes.
+- Keyboard: `j`/`k` move through the list, `/` opens search (reuse stage 1's `SearchMenu`, no second command menu or `/` handler), `Esc` closes. On touch, the same actions have visible controls.
+- Reuse `AppSidebar`'s `showGroups` switch: Folders and Tags stay hidden until stage 6.
 - Focus mode: `⇧F`, hides the shell; kept in the URL as `?focus=1`.
 
-Learning focus: nested routes and search params in TanStack Router; a `GET` by id with a typed 404 in `HttpApi`.
+Learning focus: nested routes and search params in TanStack Router; a `GET` by id with a typed 404 in `HttpApi`; responsive layout with Tailwind breakpoints.
 
 ### 3. Fetching articles (reader mode)
 
@@ -69,6 +73,7 @@ Learning focus: join tables and counts in SQL, D1 batches for multi-statement wr
 
 ## Across all stages
 
+- Every new screen is designed and built for phone and desktop together, not desktop first and adapted later.
 - Design first, code second: if a stage needs a screen state that is not in Paper, add it there and get it approved before building.
 - Each stage that settles something costly to reverse proposes an ADR (stage 3 certainly).
 - Each stage ends with `pnpm ds:validate`, `tsc`, tests and a short notes file in `docs/learning/` (concepts and open questions), as `AGENTS.md` asks.
