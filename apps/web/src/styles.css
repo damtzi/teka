@@ -10,37 +10,6 @@
 		@apply border-border-default outline-accent/50;
 	}
 	body {
-		@apply bg-surface-page font-sans text-content-primary;
-	}
-}
-
-/* Just enough to make the unstyled pages usable over Tailwind's reset, until each is styled.
-   Elements from components/ui carry `data-slot` and are skipped. Remove once the library is done. */
-@layer base {
-	h1 {
-		font-size: 1.5rem;
-		font-weight: 600;
-	}
-	h2 {
-		font-weight: 600;
-		margin-top: 1rem;
-	}
-	a {
-		text-decoration: underline;
-	}
-	li {
-		margin-block: 0.25rem;
-	}
-	label:not([data-slot]) {
-		display: block;
-		margin-block: 0.5rem;
-	}
-	input:not([data-slot]),
-	button:not([data-slot]) {
-		border: 1px solid;
-		padding: 0.125rem 0.5rem;
-	}
-	button:not([data-slot]):disabled {
-		opacity: 0.5;
+		@apply bg-surface-frame font-sans text-content-primary;
 	}
 }

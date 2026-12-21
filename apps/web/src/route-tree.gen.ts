@@ -13,6 +13,10 @@ import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
+import { Route as AuthedArchivedRouteImport } from './routes/_authed/archived'
+import { Route as AuthedFavoritesRouteImport } from './routes/_authed/favorites'
+import { Route as AuthedNotesRouteImport } from './routes/_authed/notes'
+import { Route as AuthedSettingsRouteImport } from './routes/_authed/settings'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -33,15 +37,43 @@ const AuthedIndexRoute = AuthedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedArchivedRoute = AuthedArchivedRouteImport.update({
+  id: '/archived',
+  path: '/archived',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedFavoritesRoute = AuthedFavoritesRouteImport.update({
+  id: '/favorites',
+  path: '/favorites',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedNotesRoute = AuthedNotesRouteImport.update({
+  id: '/notes',
+  path: '/notes',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedSettingsRoute = AuthedSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AuthedRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/archived': typeof AuthedArchivedRoute
+  '/favorites': typeof AuthedFavoritesRoute
+  '/notes': typeof AuthedNotesRoute
+  '/settings': typeof AuthedSettingsRoute
 }
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/archived': typeof AuthedArchivedRoute
+  '/favorites': typeof AuthedFavoritesRoute
+  '/notes': typeof AuthedNotesRoute
+  '/settings': typeof AuthedSettingsRoute
   '/': typeof AuthedIndexRoute
 }
 export interface FileRoutesById {
@@ -49,14 +81,41 @@ export interface FileRoutesById {
   '/_authed': typeof AuthedRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/_authed/archived': typeof AuthedArchivedRoute
+  '/_authed/favorites': typeof AuthedFavoritesRoute
+  '/_authed/notes': typeof AuthedNotesRoute
+  '/_authed/settings': typeof AuthedSettingsRoute
   '/_authed/': typeof AuthedIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/sign-in' | '/sign-up'
+  fullPaths:
+    | '/'
+    | '/sign-in'
+    | '/sign-up'
+    | '/archived'
+    | '/favorites'
+    | '/notes'
+    | '/settings'
   fileRoutesByTo: FileRoutesByTo
-  to: '/sign-in' | '/sign-up' | '/'
-  id: '__root__' | '/_authed' | '/sign-in' | '/sign-up' | '/_authed/'
+  to:
+    | '/sign-in'
+    | '/sign-up'
+    | '/archived'
+    | '/favorites'
+    | '/notes'
+    | '/settings'
+    | '/'
+  id:
+    | '__root__'
+    | '/_authed'
+    | '/sign-in'
+    | '/sign-up'
+    | '/_authed/archived'
+    | '/_authed/favorites'
+    | '/_authed/notes'
+    | '/_authed/settings'
+    | '/_authed/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -95,14 +154,50 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/archived': {
+      id: '/_authed/archived'
+      path: '/archived'
+      fullPath: '/archived'
+      preLoaderRoute: typeof AuthedArchivedRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/favorites': {
+      id: '/_authed/favorites'
+      path: '/favorites'
+      fullPath: '/favorites'
+      preLoaderRoute: typeof AuthedFavoritesRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/notes': {
+      id: '/_authed/notes'
+      path: '/notes'
+      fullPath: '/notes'
+      preLoaderRoute: typeof AuthedNotesRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/settings': {
+      id: '/_authed/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AuthedSettingsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
   }
 }
 
 interface AuthedRouteChildren {
+  AuthedArchivedRoute: typeof AuthedArchivedRoute
+  AuthedFavoritesRoute: typeof AuthedFavoritesRoute
+  AuthedNotesRoute: typeof AuthedNotesRoute
+  AuthedSettingsRoute: typeof AuthedSettingsRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
+  AuthedArchivedRoute: AuthedArchivedRoute,
+  AuthedFavoritesRoute: AuthedFavoritesRoute,
+  AuthedNotesRoute: AuthedNotesRoute,
+  AuthedSettingsRoute: AuthedSettingsRoute,
   AuthedIndexRoute: AuthedIndexRoute,
 }
 

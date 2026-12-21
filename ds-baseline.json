@@ -3,17 +3,5 @@
 		"raw-element": {
 			"<button>": 1
 		}
-	},
-	"apps/web/src/features/links/components/library.tsx": {
-		"raw-element": {
-			"<button>": 3,
-			"<input>": 2,
-			"<label>": 2
-		}
-	},
-	"apps/web/src/routes/_authed.tsx": {
-		"raw-element": {
-			"<button>": 1
-		}
 	}
 }

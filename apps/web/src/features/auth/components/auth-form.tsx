@@ -63,7 +63,7 @@ export function AuthForm({ mode }: { readonly mode: "signIn" | "signUp" }) {
 	const submitting = authenticate.isPending;
 	const text = copy[mode];
 	return (
-		<div className="flex min-h-svh flex-col items-center justify-center p-6">
+		<main className="flex min-h-svh flex-col items-center justify-center bg-surface-page p-6">
 			<form onSubmit={submit} className="flex w-full max-w-90 flex-col gap-6">
 				<header className="flex flex-col items-center gap-2 text-center">
 					<Bookmark aria-hidden className="size-6" />
@@ -133,6 +133,6 @@ export function AuthForm({ mode }: { readonly mode: "signIn" | "signUp" }) {
 					</Button>
 				</Field>
 			</form>
-		</div>
+		</main>
 	);
 }
