@@ -31,7 +31,12 @@ Options considered for where the article is stored:
 - **One place where a link changes.** The consumer ends every outcome in one function ("link X changed"). Stage 3b hooks a Durable Object per user into it to push the change over a WebSocket. Until then the web app refetches the list after a save, on window focus, and while a row is `pending`.
 - **Free plan first.** Anything that needs the $5 plan is called out where it is chosen.
 
-The extraction library, how stored HTML is sanitized, how pages are fetched (user agent, timeout, size cap) and the shape of the API are chosen in stage 3a and recorded here when settled.
+Settled with the owner before building stage 3a:
+
+- **Extraction with Mozilla Readability on `linkedom`.** Readability is Firefox's reader view; `linkedom` gives it a DOM inside the Worker. Considered: our own extractor on `HTMLRewriter` (fits the free plan's CPU, lower quality on messy sites), and outside services (a third party sees the reading list). Measured in Node, Readability takes about 9 ms of CPU for a short article, 16 ms for a long one and 68 ms for a very long one, so on the free plan long articles fail; the $5 plan fixes that with no code change.
+- **Sanitized HTML, cleaned on write and again in the browser.** The consumer keeps an allow-list of tags and attributes before storing, and the reader runs DOMPurify before rendering, so a page's scripts never run as Teka (XSS). Considered: a structured tree of blocks rendered by our components (safer by construction, loses anything unknown) and Markdown (loses tables and figures).
+- **Fetching:** an honest user agent (`TekaBot`), a 10 second timeout, at most 5 MB of HTML, `text/html` only. 401, 403, 451, bot walls, other content types and pages with no article are `blocked`; 404 and 410 are `failed`; 408, 429, 5xx and network errors retry (3 attempts) before `failed`.
+- **Links saved before stage 3a** get `failed` with the reason `not_fetched`, and the reader offers Fetch (the Retry endpoint).
 
 ## Consequences
 
