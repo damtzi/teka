@@ -2,11 +2,25 @@ import { afterAll, assert, describe, it } from "@effect/vitest";
 import { DateTime, Effect, Layer } from "effect";
 import { HttpRouter, HttpServer, HttpServerRequest } from "effect/http";
 import { HttpApiBuilder, HttpApiError, HttpApiMiddleware } from "effect/http-api";
-import { InvalidCursor, Link, LinkAlreadySaved, LinkId, LinkNotFound, UserId } from "@teka/domain";
+import {
+	AlreadyFetching,
+	ArticleContent,
+	ContentNotReady,
+	InvalidCursor,
+	Link,
+	LinkAlreadySaved,
+	LinkId,
+	LinkNotFound,
+	UserId
+} from "@teka/domain";
 import { Api } from "./Api.ts";
 import { Authentication, CurrentUser } from "./Authentication.ts";
 
 const linkId = "019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d3e";
+// A link whose article isn't fetched yet: `content` answers 409, `refetch` too.
+const pendingId = "019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d3f";
+
+const pending = { status: "pending", failure: null, article: null } as const;
 
 const LinksHandlers = HttpApiBuilder.group(Api, "links", (handlers) =>
 	handlers.handleAll({
@@ -18,7 +32,8 @@ const LinksHandlers = HttpApiBuilder.group(Api, "links", (handlers) =>
 							id: LinkId.make(linkId),
 							url: payload.url,
 							title: payload.title ?? null,
-							savedAt: DateTime.makeUnsafe("2026-12-07T10:00:00.000Z")
+							savedAt: DateTime.makeUnsafe("2026-12-07T10:00:00.000Z"),
+							...pending
 						})
 					),
 		list: ({ query }) =>
@@ -32,10 +47,29 @@ const LinksHandlers = HttpApiBuilder.group(Api, "links", (handlers) =>
 							id: params.id,
 							url: new URL("https://example.com/a"),
 							title: "A",
-							savedAt: DateTime.makeUnsafe("2026-12-07T10:00:00.000Z")
+							savedAt: DateTime.makeUnsafe("2026-12-07T10:00:00.000Z"),
+							...pending
 						})
 					)
-				: Effect.fail(new LinkNotFound())
+				: Effect.fail(new LinkNotFound()),
+		content: ({ params }) =>
+			params.id === linkId
+				? Effect.succeed(new ArticleContent({ kind: "article", html: "<p>Hi</p>" }))
+				: params.id === pendingId
+					? Effect.fail(new ContentNotReady({ status: "pending" }))
+					: Effect.fail(new LinkNotFound()),
+		refetch: ({ params }) =>
+			params.id === pendingId
+				? Effect.fail(new AlreadyFetching())
+				: Effect.succeed(
+						new Link({
+							id: params.id,
+							url: new URL("https://example.com/a"),
+							title: "A",
+							savedAt: DateTime.makeUnsafe("2026-12-07T10:00:00.000Z"),
+							...pending
+						})
+					)
 	})
 );
 
@@ -87,7 +121,8 @@ describe("POST /api/links", () => {
 			id: linkId,
 			url: "https://example.com/a",
 			title: "A",
-			savedAt: "2026-12-07T10:00:00.000Z"
+			savedAt: "2026-12-07T10:00:00.000Z",
+			...pending
 		});
 	});
 
@@ -138,7 +173,8 @@ describe("GET /api/links/:id", () => {
 			id: linkId,
 			url: "https://example.com/a",
 			title: "A",
-			savedAt: "2026-12-07T10:00:00.000Z"
+			savedAt: "2026-12-07T10:00:00.000Z",
+			...pending
 		});
 	});
 
@@ -157,5 +193,33 @@ describe("GET /api/links/:id", () => {
 	it("returns 401 without a session", async () => {
 		const response = await request("GET", `/api/links/${linkId}`, undefined, false);
 		assert.strictEqual(response.status, 401);
+	});
+});
+
+describe("GET /api/links/:id/content", () => {
+	it("returns 200 with the article", async () => {
+		const response = await request("GET", `/api/links/${linkId}/content`);
+		assert.strictEqual(response.status, 200);
+		assert.deepStrictEqual(await response.json(), { kind: "article", html: "<p>Hi</p>" });
+	});
+
+	it("returns 409 ContentNotReady while the article isn't fetched", async () => {
+		const response = await request("GET", `/api/links/${pendingId}/content`);
+		assert.strictEqual(response.status, 409);
+		assert.deepStrictEqual(await response.json(), { _tag: "ContentNotReady", status: "pending" });
+	});
+});
+
+describe("POST /api/links/:id/fetch", () => {
+	it("returns 202 with the link, pending again", async () => {
+		const response = await request("POST", `/api/links/${linkId}/fetch`);
+		assert.strictEqual(response.status, 202);
+		assert.strictEqual((await response.json()).status, "pending");
+	});
+
+	it("returns 409 AlreadyFetching while it is pending", async () => {
+		const response = await request("POST", `/api/links/${pendingId}/fetch`);
+		assert.strictEqual(response.status, 409);
+		assert.deepStrictEqual(await response.json(), { _tag: "AlreadyFetching" });
 	});
 });

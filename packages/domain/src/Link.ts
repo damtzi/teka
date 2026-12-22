@@ -23,12 +23,62 @@ export const LinkTitle = Schema.NullOr(Schema.String).pipe(
 );
 export type LinkTitle = typeof LinkTitle.Type;
 
+// Where fetching the link's article is (ADR 8). `pending` until the queue consumer settles it.
+export const FetchStatus = Schema.Literals(["pending", "ready", "failed", "blocked", "too_large"]);
+export type FetchStatus = typeof FetchStatus.Type;
+
+// Why a link is `failed` or `blocked`: a code the web app turns into words.
+export const FetchFailure = Schema.Literals([
+	// Links saved before articles were fetched (stage 3a).
+	"not_fetched",
+	// The site didn't answer, or kept answering 5xx or 429, until the retries ran out.
+	"unreachable",
+	"not_found",
+	// 401, 403, 451, or a bot wall.
+	"refused",
+	// Not HTML, such as a PDF or an image.
+	"not_html",
+	// HTML with no readable article, such as a paywall or a page built by JavaScript.
+	"no_article"
+]);
+export type FetchFailure = typeof FetchFailure.Type;
+
+// What the list shows about a fetched article. The body comes from `GET /links/:id/content`.
+export class ArticleSummary extends Schema.Class<ArticleSummary>("ArticleSummary")({
+	kind: Schema.Literals(["article"]),
+	title: Schema.NullOr(Schema.String),
+	author: Schema.NullOr(Schema.String),
+	siteName: Schema.NullOr(Schema.String),
+	publishedAt: Schema.NullOr(Schema.String),
+	excerpt: Schema.NullOr(Schema.String),
+	readingMinutes: Schema.Int
+}) {}
+
 export class Link extends Schema.TaggedClass<Link>()("Link", {
 	id: LinkId,
 	url: LinkUrl,
+	/** The title the user gave, or `null`. The article's title is in `article`. */
 	title: LinkTitle,
-	savedAt: Schema.DateTimeUtcFromString
+	savedAt: Schema.DateTimeUtcFromString,
+	status: FetchStatus,
+	failure: Schema.NullOr(FetchFailure),
+	/** Set when `status` is `ready`. */
+	article: Schema.NullOr(ArticleSummary)
 }) {}
+
+// A link's cleaned article: sanitized HTML (ADR 8).
+export class ArticleContent extends Schema.Class<ArticleContent>("ArticleContent")({
+	kind: Schema.Literals(["article"]),
+	html: Schema.String
+}) {}
+
+// The link has no stored article: it is pending, failed, blocked or too large.
+export class ContentNotReady extends Schema.TaggedError<ContentNotReady>()("ContentNotReady", {
+	status: FetchStatus
+}) {}
+
+// Retry while the link is already being fetched.
+export class AlreadyFetching extends Schema.TaggedError<AlreadyFetching>()("AlreadyFetching", {}) {}
 
 export class LinkAlreadySaved extends Schema.TaggedError<LinkAlreadySaved>()("LinkAlreadySaved", {
 	linkId: LinkId

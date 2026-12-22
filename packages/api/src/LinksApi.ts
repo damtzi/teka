@@ -1,6 +1,9 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import {
+	AlreadyFetching,
+	ArticleContent,
+	ContentNotReady,
 	InvalidCursor,
 	Link,
 	LinkAlreadySaved,
@@ -35,6 +38,24 @@ export class LinksApi extends HttpApiGroup.make("links")
 			params: { id: LinkId },
 			success: Link,
 			error: LinkNotFound.pipe(HttpApiSchema.status(404))
+		}),
+		// The cleaned article. Its own request, so the list never carries bodies (ADR 8).
+		HttpApiEndpoint.get("content", "/:id/content", {
+			params: { id: LinkId },
+			success: ArticleContent,
+			error: [
+				LinkNotFound.pipe(HttpApiSchema.status(404)),
+				ContentNotReady.pipe(HttpApiSchema.status(409))
+			]
+		}),
+		// Retry (or Fetch, for links saved before stage 3a): back to `pending`, queued again.
+		HttpApiEndpoint.post("refetch", "/:id/fetch", {
+			params: { id: LinkId },
+			success: Link.pipe(HttpApiSchema.status(202)),
+			error: [
+				LinkNotFound.pipe(HttpApiSchema.status(404)),
+				AlreadyFetching.pipe(HttpApiSchema.status(409))
+			]
 		})
 	)
 	.middleware(Authentication)

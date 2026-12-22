@@ -9,7 +9,10 @@ const encodedLink = {
 	id: "019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d3e",
 	url: "https://example.com/a",
 	title: "Example",
-	savedAt: "2026-12-05T10:00:00.000Z"
+	savedAt: "2026-12-05T10:00:00.000Z",
+	status: "pending",
+	failure: null,
+	article: null
 };
 
 const decodeTitle = (title: string) => decodeLink({ ...encodedLink, title }).title;

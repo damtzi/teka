@@ -1,5 +1,8 @@
 import { Context, Effect, Schema } from "effect";
 import {
+	AlreadyFetching,
+	ArticleContent,
+	ContentNotReady,
 	Link,
 	LinkAlreadySaved,
 	type LinkId,
@@ -19,6 +22,7 @@ export class InvalidCursor extends Schema.TaggedError<InvalidCursor>()("InvalidC
 export class Links extends Context.Service<
 	Links,
 	{
+		/** Saves the link as `pending` and queues it for fetching. */
 		readonly save: (input: {
 			readonly userId: UserId;
 			readonly url: URL;
@@ -33,5 +37,15 @@ export class Links extends Context.Service<
 			readonly userId: UserId;
 			readonly id: LinkId;
 		}) => Effect.Effect<Link, LinkNotFound>;
+		/** The cleaned article of a `ready` link. */
+		readonly content: (input: {
+			readonly userId: UserId;
+			readonly id: LinkId;
+		}) => Effect.Effect<ArticleContent, LinkNotFound | ContentNotReady>;
+		/** Sets a link that is not `pending` back to `pending` and queues it again. */
+		readonly refetch: (input: {
+			readonly userId: UserId;
+			readonly id: LinkId;
+		}) => Effect.Effect<Link, LinkNotFound | AlreadyFetching>;
 	}
 >()("@teka/domain/Links") {}
