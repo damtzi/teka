@@ -1,0 +1,62 @@
+import { XIcon } from "lucide-react";
+import type { ReactElement, ReactNode } from "react";
+import { Button } from "#components/ui/button.tsx";
+import {
+	Sheet,
+	SheetClose,
+	SheetContent,
+	SheetDescription,
+	SheetTitle,
+	SheetTrigger
+} from "#components/ui/sheet.tsx";
+
+// A sheet from the bottom edge, for phone and tablet (DESIGN.md, Responsive): Save link below md,
+// the reader's details below lg. A handle, the title (with a close Button when `showClose`), then the
+// content. Paper: "Save link sheet, phone" and "Home – details sheet, phone".
+function BottomSheet({
+	open,
+	onOpenChange,
+	trigger,
+	title,
+	description,
+	showClose = false,
+	children
+}: {
+	readonly open: boolean;
+	readonly onOpenChange: (open: boolean) => void;
+	/** The Button that opens it, if any. */
+	readonly trigger?: ReactElement;
+	readonly title: string;
+	readonly description?: string;
+	/** A close Button next to the title. Sheets with a form close with Esc or the scrim. */
+	readonly showClose?: boolean;
+	readonly children: ReactNode;
+}) {
+	return (
+		<Sheet open={open} onOpenChange={onOpenChange}>
+			{trigger && <SheetTrigger render={trigger} />}
+			<SheetContent
+				side="bottom"
+				showCloseButton={false}
+				className="max-h-[85svh] gap-4 rounded-t-lg border-t-0 px-5 pt-2 pb-8 ring-1 ring-border-default"
+			>
+				<div aria-hidden className="h-1 w-9 shrink-0 self-center rounded-full bg-border-strong" />
+				<div className="flex items-center justify-between gap-2">
+					<div className="flex min-w-0 flex-col gap-0.5">
+						<SheetTitle className="font-semibold">{title}</SheetTitle>
+						{description && <SheetDescription>{description}</SheetDescription>}
+					</div>
+					{showClose && (
+						<SheetClose render={<Button variant="ghost" size="icon-lg" className="-mr-2" />}>
+							<XIcon />
+							<span className="sr-only">Close</span>
+						</SheetClose>
+					)}
+				</div>
+				{children}
+			</SheetContent>
+		</Sheet>
+	);
+}
+
+export { BottomSheet };

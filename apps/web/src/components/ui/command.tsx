@@ -46,7 +46,12 @@ function CommandDialog({
 				<DialogDescription>{description}</DialogDescription>
 			</DialogHeader>
 			<DialogContent
-				className={cn("top-1/3 translate-y-0 overflow-hidden rounded-lg! p-0", className)}
+				// Pinned to the top on phones, where the keyboard covers the lower half (DESIGN.md,
+				// Responsive); a third down from md up.
+				className={cn(
+					"top-2 max-w-[calc(100%-1rem)] translate-y-0 overflow-hidden rounded-lg! p-0 md:top-1/3",
+					className
+				)}
 				showCloseButton={showCloseButton}
 			>
 				{children}

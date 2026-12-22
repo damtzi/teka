@@ -33,7 +33,10 @@ const buttonVariants = cva(
 				icon: "size-8",
 				"icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
 				"icon-sm": "size-7 rounded-md",
-				"icon-lg": "size-9"
+				"icon-lg": "size-9",
+				// Toolbars that also show on phones: 36px below md (DESIGN.md, Responsive, touch targets),
+				// icon-sm from md up.
+				"icon-touch": "size-9 md:size-7 md:rounded-md"
 			}
 		},
 		defaultVariants: {

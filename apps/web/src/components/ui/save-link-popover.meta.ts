@@ -9,8 +9,9 @@ export const saveLinkPopoverMeta = {
 			instead: 'Open this popover, or a <Button variant="outline"> that does'
 		}
 	],
-	aliases: ["save link", "add link", "save link form"],
+	aliases: ["save link", "add link", "save link form", "save link sheet"],
 	// Presentational: features/links/components/save-link.tsx owns the draft and the mutation.
+	// layout="sheet" below md (a bottom sheet with the same form), with the "+" icon Button as trigger.
 	example:
 		'<SaveLinkPopover trigger={<Button size="sm"><Plus data-icon="inline-start" />Save link</Button>} open={open} onOpenChange={setOpen} url={url} onUrlChange={setUrl} saving={save.isPending} error={message} onSubmit={() => save.mutate(url)} />',
 	allowedStyles: layoutStyles

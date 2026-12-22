@@ -20,6 +20,10 @@ export const buttonMeta = {
 	// and colors the svg, so pass no size or color classes:
 	// <Button><Plus data-icon="inline-start" />Add link</Button>
 	// <Button variant="outline">Open<ExternalLink data-icon="inline-end" /></Button>
+	// Icon-only Buttons need an aria-label. In a toolbar that also shows on phones use
+	// size="icon-touch" (36px below md, 28px from md), not a className.
+	// A Button that navigates renders as the link, so it stays one: <Button nativeButton={false}
+	// render={<Link to="/" />} variant="outline">Back to Home</Button>
 	// Layout only, like `shadcn/no-restyle`'s `allow: ["layout"]`. `button.tsx` types `style` from this.
 	allowedStyles: [
 		"margin",

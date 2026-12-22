@@ -1,5 +1,16 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Archive, Ellipsis, Heart, House, LogOut, NotebookPen, Settings } from "lucide-react";
+import {
+	Archive,
+	Bookmark,
+	Ellipsis,
+	Heart,
+	House,
+	LogOut,
+	NotebookPen,
+	Settings,
+	X
+} from "lucide-react";
+import { Button } from "#components/ui/button.tsx";
 import { Avatar, AvatarFallback } from "#components/ui/avatar.tsx";
 import {
 	DropdownMenu,
@@ -15,9 +26,11 @@ import {
 	SidebarContent,
 	SidebarFooter,
 	SidebarGroup,
+	SidebarHeader,
 	SidebarMenu,
 	SidebarMenuButton,
-	SidebarMenuItem
+	SidebarMenuItem,
+	useSidebar
 } from "#components/ui/sidebar.tsx";
 
 const pages = [
@@ -37,7 +50,9 @@ const initials = (name: string) =>
 		.join("");
 
 // Teka's inset sidebar (DESIGN.md, Layout): the pages, then Settings and the account, whose menu
-// has Sign out. The Folders and Tags groups come with them (plan stage 6). Paper: AppSidebar.
+// has Sign out. The Folders and Tags groups come with them (plan stage 6). Below md it is a 288px
+// sheet with the logo and a close Button on top, and it closes when a page is picked (DESIGN.md,
+// Responsive). Paper: AppSidebar, and "Sidebar sheet, phone".
 function AppSidebar({
 	user,
 	onSignOut,
@@ -49,14 +64,35 @@ function AppSidebar({
 	readonly signingOut?: boolean;
 }) {
 	const pathname = useRouterState({ select: (state) => state.location.pathname });
+	const { isMobile, setOpenMobile } = useSidebar();
+	// Home is also active while a link is open in it.
+	const isActive = (to: string) =>
+		to === "/" ? pathname === "/" || pathname.startsWith("/links/") : pathname === to;
+	const closeSheet = () => setOpenMobile(false);
 	return (
 		<Sidebar variant="inset" {...props}>
+			{isMobile && (
+				<SidebarHeader className="h-14 flex-row items-center gap-2 pr-2 pl-4">
+					<div className="flex size-6 items-center justify-center rounded-md bg-accent-fill text-content-on-accent">
+						<Bookmark aria-hidden className="size-3.5" />
+					</div>
+					<span className="flex-1 text-sm font-semibold tracking-tight text-content-primary">
+						Teka
+					</span>
+					<Button variant="ghost" size="icon-lg" aria-label="Close menu" onClick={closeSheet}>
+						<X />
+					</Button>
+				</SidebarHeader>
+			)}
 			<SidebarContent>
 				<SidebarGroup>
 					<SidebarMenu>
 						{pages.map(({ to, label, icon: Icon }) => (
 							<SidebarMenuItem key={to}>
-								<SidebarMenuButton render={<Link to={to} />} isActive={pathname === to}>
+								<SidebarMenuButton
+									render={<Link to={to} onClick={closeSheet} />}
+									isActive={isActive(to)}
+								>
 									<Icon />
 									<span>{label}</span>
 								</SidebarMenuButton>
@@ -68,7 +104,10 @@ function AppSidebar({
 			<SidebarFooter>
 				<SidebarMenu>
 					<SidebarMenuItem>
-						<SidebarMenuButton render={<Link to="/settings" />} isActive={pathname === "/settings"}>
+						<SidebarMenuButton
+							render={<Link to="/settings" onClick={closeSheet} />}
+							isActive={isActive("/settings")}
+						>
 							<Settings />
 							<span>Settings</span>
 						</SidebarMenuButton>

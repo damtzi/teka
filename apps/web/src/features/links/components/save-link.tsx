@@ -5,13 +5,16 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#components/ui/button.tsx";
 import { SaveLinkPopover } from "#components/ui/save-link-popover.tsx";
+import { useIsMobile } from "#hooks/use-mobile.ts";
 import { runtime } from "#lib/runtime.ts";
 import { listLinksQuery } from "#features/links/api/list-links.ts";
 import { saveLink } from "#features/links/api/save-link.ts";
 
-// The top bar's Save link: the popover, the draft and the `save` mutation. A failed save keeps the
-// popover open with the message under the field; a saved link closes it and says so in a toast.
+// The top bar's Save link: the popover (a bottom sheet on phones), the draft and the `save`
+// mutation. A failed save keeps it open with the message under the field; a saved link closes it and
+// says so in a toast.
 export function SaveLink({ userId }: { readonly userId: string }) {
+	const phone = useIsMobile();
 	const [open, setOpen] = useState(false);
 	const [url, setUrl] = useState("");
 	const queryClient = useQueryClient();
@@ -38,10 +41,12 @@ export function SaveLink({ userId }: { readonly userId: string }) {
 
 	return (
 		<SaveLinkPopover
+			layout={phone ? "sheet" : "popover"}
 			trigger={
-				<Button size="sm">
-					<Plus data-icon="inline-start" />
-					Save link
+				// On phones a "+" icon Button (DESIGN.md, Responsive): the label would crowd the bar.
+				<Button size={phone ? "icon-lg" : "sm"} aria-label={phone ? "Save link" : undefined}>
+					<Plus data-icon={phone ? undefined : "inline-start"} />
+					{!phone && "Save link"}
 				</Button>
 			}
 			open={open}
