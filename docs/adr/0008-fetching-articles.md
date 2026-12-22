@@ -1,0 +1,44 @@
+# 8. Fetching articles in the background, stored in `link_content`
+
+- Status: Accepted
+- Date: 2026-12-22
+
+## Context
+
+Teka shows a saved link as a readable article (plan stage 3). Getting the article means fetching the page, which takes from under a second to many seconds, and extracting the text and metadata (title, author, published date, site name, excerpt, reading time). Some fetches fail for a moment (a timeout, a 503) and work a minute later; some never work (a 403 from a bot wall, a PDF, a page too large to store). Later, YouTube links get a transcript instead of an article.
+
+The Worker runs on Cloudflare's free plan where it can: 10 ms of CPU per invocation, D1 with 500 MB, and since February 2026 Queues with 10,000 operations a day. The $5 Workers Paid plan raises CPU to 30 seconds by default (up to 5 minutes) and D1 to 10 GB.
+
+Options considered for where extraction runs:
+
+- **Inline in the save request.** Simple, but the save waits for a slow site, and a failure means the user saves again.
+- **After the response, with `waitUntil`.** Saves return at once, but nothing retries a failure, and the work is lost if the Worker is evicted.
+- **In a queue consumer (Cloudflare Queues).** Saves return at once; a message on the queue survives failures and is retried with backoff; messages that keep failing go to a dead-letter queue.
+
+Options considered for where the article is stored:
+
+- **A. Columns on `links`.** One table, but saved data (what the user did) mixes with scraped data (what a site sent), and every list query must avoid selecting a body of up to 2 MB.
+- **B. A separate D1 table, `link_content`, one row per link.** One database, deletes cascade, and stage 7 can search the text with SQLite FTS5. A cleaned article is about 10 to 100 KB; a D1 row is at most 2 MB.
+- **C. R2 objects for the bodies.** No size limit, but two systems with no shared transaction: a failed write or delete leaves orphaned files, and search needs the text in D1 too.
+
+## Decision
+
+- **Background extraction on a queue.** Saving inserts the link with the status `pending` and sends `{ linkId }` to a Cloudflare Queue, then returns. A consumer in the same Worker fetches and extracts. A transient failure retries the message with backoff; after the last retry, the link becomes `failed` (the dead-letter queue's consumer records it). `waitUntil` is not used for this.
+- **A status on the link:** `pending`, then `ready`, `failed`, `blocked` (the site refused, or it is not a web page) or `too_large`, with a short failure reason. A failed or blocked link shows the reason with a Retry Button, backed by `POST /links/:id/fetch`, which sets `pending` again and queues the link.
+- **Option B for storage.** `link_content` has `link_id` as its primary key (`REFERENCES links (id) ON DELETE CASCADE`), a `kind` (`article` now, `video` later, maybe `pdf`), the metadata and the cleaned body. A body over the row limit makes the link `too_large`, and the reader links to the original.
+- **One service for bodies.** Article bodies are read and written only through one Effect service (`LinkContentStore`: `get`, `put`, `delete`), so moving them to R2 later changes one implementation.
+- **One extractor per kind.** The consumer picks an extractor from the URL. This stage builds only `article`; YouTube (oEmbed and the transcript) is a new extractor, not a migration.
+- **One place where a link changes.** The consumer ends every outcome in one function ("link X changed"). Stage 3b hooks a Durable Object per user into it to push the change over a WebSocket. Until then the web app refetches the list after a save, on window focus, and while a row is `pending`.
+- **Free plan first.** Anything that needs the $5 plan is called out where it is chosen.
+
+The extraction library, how stored HTML is sanitized, how pages are fetched (user agent, timeout, size cap) and the shape of the API are chosen in stage 3a and recorded here when settled.
+
+## Consequences
+
+- A save no longer means the article is there. Every screen that shows a link handles `pending`, `failed`, `blocked` and `too_large`.
+- Queues deliver at least once, so the consumer must be idempotent: processing the same message twice writes the same row (an upsert on `link_id`) and never fails because the row exists.
+- Free plan Queues: each fetched link costs about three operations (write, read, delete), plus three per retry, so 10,000 a day is roughly 3,000 fetches. Messages on the free plan are kept for 24 hours, so a consumer that is down for a day loses messages; Retry recovers those links.
+- List queries select from `links` only; the reader reads `link_content` through its own endpoint. The `Link` the API returns gains the status and short metadata, never the body.
+- Adding a column to `links` needs a value for existing rows. The migration backfills a status for links saved before this stage.
+- Bodies over 2 MB are not stored. If that becomes common, `LinkContentStore` moves bodies to R2 and keeps the metadata in D1.
+- Two queues (the main one and the dead-letter queue) and their consumers are new infrastructure that Alchemy deploys and runs locally.
