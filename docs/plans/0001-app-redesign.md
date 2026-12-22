@@ -40,15 +40,32 @@ Learning focus: nested routes and search params in TanStack Router; a `GET` by i
 
 ### 3. Fetching articles (reader mode)
 
-The largest backend stage. On save, the Worker fetches the page and extracts the readable article and metadata: title, author, published date, site name, excerpt, reading time.
+The largest backend stage, in two parts. ADR 8 records where extraction runs and how articles are stored.
 
-- Decide where extraction runs: inline in the save request (simple, slow saves) or in a queue consumer (Cloudflare Queues, saves return at once and the article appears later). Write an ADR.
-- Decide how the article is stored: a column on `links`, a separate `articles` table, or R2 for large HTML. Write it into the same ADR.
-- Pick an extraction library that runs in Workers (Mozilla Readability needs a DOM: check `linkedom`, or use `HTMLRewriter`).
-- The reader renders the stored article; `SavedItem` shows excerpt, author and reading time.
-- States: fetching, failed (show the original link), and pages that block fetching.
+#### 3a. Fetching in the background
 
-Learning focus: background work on Workers (queues, `waitUntil`), sanitizing stored HTML, schema migrations with data.
+On save, the link is stored with the status `pending` and a message goes on a Cloudflare Queue. A queue consumer fetches the page, extracts the readable article and its metadata (title, author, published date, site name, excerpt, reading time) and stores them in `link_content`. Saving returns at once.
+
+- A migration adds the status to `links` (with a backfill for existing links) and creates `link_content`.
+- The queue, its consumer and a dead-letter queue in `alchemy.run.ts`. Transient failures retry with backoff; when retries run out, the link is `failed`.
+- One extractor per kind, chosen from the URL. Only `article` in this stage.
+- One Effect service reads and writes article bodies, so they can move to R2 later.
+- `Link` in the API gains the status, a failure reason, excerpt, author and reading time. The body comes from its own endpoint, never from the list.
+- `POST /links/:id/fetch` resets a failed or blocked link and queues it again (Retry).
+- Web: `SavedItem` shows excerpt, author and reading time, and a fetching, failed or blocked state with Retry. The reader renders the stored article, and its fetching, failed, blocked and too large states.
+- The list refetches after a save, on window focus, and while a row is pending (short, bounded polling).
+
+Done when: saving a real article shows the row at once as fetching, then the article in the reader; a blocked site shows the error with Retry; all checks pass at 390, 768 and 1440 px, light and dark.
+
+Learning focus: queues, consumers, retries and dead-letter queues, idempotency, migrations with existing data, sanitizing stored HTML.
+
+#### 3b. Live updates
+
+A Durable Object per user holds the open tabs' WebSockets (with hibernation, so idle sockets cost nothing). When the consumer marks a link ready or failed, it tells the user's Durable Object, which pushes "link X changed" to the web app, and the web app refetches that link. The polling from 3a goes away.
+
+Done when: a link saved in one tab turns ready in another tab without a reload or polling.
+
+Learning focus: Durable Objects, WebSockets and hibernation, push versus polling.
 
 ### 4. Favorites and archive
 
