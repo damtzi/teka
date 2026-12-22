@@ -170,7 +170,8 @@ Two layouts, switched at Tailwind's `md` (768px), where shadcn's Sidebar turns i
 | Save link                                 | Bottom sheet above the keyboard                                | Popover from the top bar                | Popover from the top bar                             |
 | Search                                    | `SearchMenu`, pinned to the top                                | `SearchMenu` dialog                     | `SearchMenu` dialog                                  |
 
-- **Touch targets:** on phone, icon Buttons are at least 36px (`size="icon-lg"`) with 4px between them; list rows are tappable over their full width.
+- **Touch targets:** on phone, icon Buttons are at least 36px (`size="icon-lg"`, or `size="icon-touch"` in a toolbar that also shows on wider screens) with 4px between them; list rows are tappable over their full width.
+- **Phone reader:** an open link hides the top bar; the reader's toolbar, with its back arrow, takes its place.
 - **Nothing only on hover or keyboard:** each shortcut (`j`/`k`, `/`, `Esc`, `⇧F`) has a visible control: previous and next, search, close or back, focus.
 - **Breakpoints in CSS:** use `md:` and `lg:` classes. Use `useIsMobile` only where a different component renders (bottom sheet instead of popover).
 - **Paging:** long lists end with a "Load more" Button, not infinite scroll.
