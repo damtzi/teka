@@ -4,15 +4,21 @@ import type { Link, LinkId } from "@teka/domain";
 import { cn } from "cn";
 import {
 	ArrowLeft,
+	Calendar,
 	ChevronDown,
+	CircleAlert,
 	ChevronUp,
 	Clock,
 	ExternalLink,
 	Globe,
 	Link as LinkIcon,
+	LoaderCircle,
 	Maximize2,
 	Minimize2,
 	PanelRight,
+	RefreshCw,
+	Text as TextIcon,
+	UserRound,
 	X
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -30,15 +36,25 @@ import { Kbd } from "#components/ui/kbd.tsx";
 import { SiteInitial } from "#components/ui/saved-item.tsx";
 import { Skeleton } from "#components/ui/skeleton.tsx";
 import { getLinkQuery } from "#features/links/api/get-link.ts";
+import { linkContentQuery } from "#features/links/api/link-content.ts";
 import { useIsDesktop } from "#hooks/use-media-query.ts";
 import { longSavedAt } from "#lib/dates.ts";
 import { ignoreShortcut } from "#lib/keyboard.ts";
-import { addressOf, savedDateOf, siteOf, titleOf } from "./link-text.ts";
+import {
+	addressOf,
+	failureTextOf,
+	readingTimeOf,
+	savedDateOf,
+	siteOf,
+	titleOf
+} from "./link-text.ts";
+import { useRefetchLink } from "./use-refetch-link.ts";
 import { useAdjacentLinks } from "./use-adjacent-links.ts";
 
-// The reader pane of `/links/$linkId`: the toolbar, the article (a placeholder until plan stage 3
-// fetches articles) and the details, a side panel from lg up and a bottom sheet below. Paper: "Home –
-// link open", "Home – details sheet, phone", "Home – focus mode" and "Home – link not found".
+// The reader pane of `/links/$linkId`: the toolbar, the article (or why there is none yet: fetching,
+// failed, blocked, too large) and the details, a side panel from lg up and a bottom sheet below.
+// Paper: "Home – article", "Home – reader states", "Home – details sheet, phone", "Home – focus mode"
+// and "Home – link not found".
 //
 // Keys: `Esc` leaves focus mode, or else closes the link; `⇧F` turns focus mode on and off.
 export function Reader({ userId, linkId }: { readonly userId: string; readonly linkId: LinkId }) {
@@ -141,7 +157,7 @@ export function Reader({ userId, linkId }: { readonly userId: string; readonly l
 			</Toolbar>
 			<div className="flex min-h-0 flex-1">
 				<div className="min-w-0 flex-1 overflow-y-auto">
-					<Article link={link} />
+					<Article userId={userId} link={link} />
 				</div>
 				{showPanel && (
 					<aside
@@ -325,34 +341,163 @@ function ArticleColumn({ children }: { readonly children: ReactNode }) {
 	);
 }
 
-function Article({ link }: { readonly link: Link }) {
+function Article({ userId, link }: { readonly userId: string; readonly link: Link }) {
 	const site = siteOf(link);
+	const readingTime = readingTimeOf(link);
 	return (
 		<ArticleColumn>
 			<h1 className="text-xl font-semibold tracking-tight wrap-anywhere">{titleOf(link)}</h1>
 			<p className="flex items-center gap-2 text-sm text-content-secondary">
 				<SiteInitial site={site} />
 				<span className="min-w-0">
-					{site} · Saved {lowerFirst(longSavedAt(savedDateOf(link), new Date()))}
+					{link.status === "ready" ? (
+						<>
+							{site}
+							{/* The author and date are in the details panel on small screens. */}
+							{link.article?.author && (
+								<span className="max-md:hidden"> · {link.article.author}</span>
+							)}
+							{readingTime && ` · ${readingTime} read`}
+						</>
+					) : (
+						<>
+							{site} · Saved {lowerFirst(longSavedAt(savedDateOf(link), new Date()))}
+						</>
+					)}
 				</span>
 			</p>
-			{/* Until plan stage 3 fetches the article. */}
-			<div className="mt-3 flex flex-col items-start gap-3 rounded-lg border border-dashed border-border-default p-5">
-				<div className="flex flex-col gap-1 text-sm">
-					<p className="font-medium">Reader view comes in a later update</p>
-					<p className="text-content-secondary">Until then, read it on {site}.</p>
+			<ArticleState userId={userId} link={link} />
+		</ArticleColumn>
+	);
+}
+
+// The article, or why there is none yet.
+function ArticleState({ userId, link }: { readonly userId: string; readonly link: Link }) {
+	const retry = useRefetchLink(userId);
+	if (link.status === "ready") return <ArticleBody userId={userId} link={link} />;
+	if (link.status === "pending") {
+		return (
+			<div role="status" className="flex flex-col gap-3.5 pt-1">
+				<p className="flex items-center gap-2 text-sm text-content-secondary">
+					<LoaderCircle className="size-3.5 animate-spin text-content-tertiary" aria-hidden />
+					Fetching the article…
+				</p>
+				<div aria-hidden className="flex flex-col gap-3 pt-2">
+					<Skeleton className="h-3 w-full" />
+					<Skeleton className="h-3 w-11/12" />
+					<Skeleton className="h-3 w-full" />
+					<Skeleton className="h-3 w-3/5" />
 				</div>
+			</div>
+		);
+	}
+	const tooLarge = link.status === "too_large";
+	const text = tooLarge
+		? {
+				title: "Too long for reader view",
+				description: "This page is over 2 MB of text, so Teka keeps the link but not the article."
+			}
+		: failureTextOf(link);
+	const neverFetched = link.failure === "not_fetched";
+	return (
+		<ArticleNotice
+			icon={tooLarge ? <TextIcon /> : <CircleAlert className="text-danger" />}
+			title={text.title}
+			description={text.description}
+		>
+			{!tooLarge && (
 				<Button
 					variant="outline"
 					size="sm"
-					nativeButton={false}
-					render={<a href={link.url.href} target="_blank" rel="noopener noreferrer" />}
+					className="max-md:h-9"
+					disabled={retry.isPending}
+					onClick={() => retry.mutate(link.id)}
 				>
-					Open original
-					<ExternalLink data-icon="inline-end" />
+					<RefreshCw data-icon="inline-start" />
+					{neverFetched ? "Fetch" : "Retry"}
 				</Button>
+			)}
+			<OpenOriginal link={link} />
+		</ArticleNotice>
+	);
+}
+
+function ArticleBody({ userId, link }: { readonly userId: string; readonly link: Link }) {
+	const content = useQuery(linkContentQuery(userId, link.id));
+	if (content.isPending) {
+		return (
+			<div role="status" aria-label="Loading the article" className="flex flex-col gap-3 pt-3">
+				<Skeleton className="h-3 w-full" />
+				<Skeleton className="h-3 w-11/12" />
+				<Skeleton className="h-3 w-3/5" />
 			</div>
-		</ArticleColumn>
+		);
+	}
+	if (content.isError) {
+		return (
+			<ArticleNotice
+				icon={<CircleAlert className="text-danger" />}
+				title="Couldn’t load the article"
+				description="Check your connection and try again."
+			>
+				<Button
+					variant="outline"
+					size="sm"
+					className="max-md:h-9"
+					onClick={() => void content.refetch()}
+				>
+					Try again
+				</Button>
+				<OpenOriginal link={link} />
+			</ArticleNotice>
+		);
+	}
+	// Cleaned twice: by the server before storing, and by DOMPurify in `getLinkContent` (ADR 8).
+	// oxlint-disable-next-line react/no-danger
+	return (
+		<div className="article-body pt-2" dangerouslySetInnerHTML={{ __html: content.data.html }} />
+	);
+}
+
+function ArticleNotice({
+	icon,
+	title,
+	description,
+	children
+}: {
+	readonly icon: ReactNode;
+	readonly title: string;
+	readonly description: string;
+	readonly children: ReactNode;
+}) {
+	return (
+		<div className="mt-3 flex flex-col items-start gap-3 rounded-lg border border-border-default p-5">
+			<div className="flex items-start gap-2.5">
+				<span aria-hidden className="flex pt-0.5 text-content-tertiary [&_svg]:size-3.5">
+					{icon}
+				</span>
+				<div className="flex flex-col gap-1 text-sm">
+					<p className="font-medium">{title}</p>
+					<p className="text-content-secondary">{description}</p>
+				</div>
+			</div>
+			<div className="flex flex-wrap gap-2 pl-6">{children}</div>
+		</div>
+	);
+}
+
+function OpenOriginal({ link }: { readonly link: Link }) {
+	return (
+		<Button
+			variant="outline"
+			size="sm"
+			className="max-md:h-9"
+			nativeButton={false}
+			render={<a href={link.url.href} target="_blank" rel="noopener noreferrer" />}
+		>
+			Open original
+			<ExternalLink data-icon="inline-end" />
+		</Button>
 	);
 }
 
@@ -362,10 +507,28 @@ const lowerFirst = (text: string) =>
 		? text[0]!.toLowerCase() + text.slice(1)
 		: text;
 
+// "2019-04-01T…" → "April 2019"; text that isn't a date is shown as it is.
+const publishedOf = (value: string) => {
+	const date = new Date(value);
+	return Number.isNaN(date.getTime())
+		? value
+		: date.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+};
+
 function Details({ link }: { readonly link: Link }) {
 	return (
 		<dl className="flex flex-col gap-3.5">
 			<Detail icon={<Globe />} label="Source" value={siteOf(link)} />
+			{link.article?.author && (
+				<Detail icon={<UserRound />} label="Author" value={link.article.author} />
+			)}
+			{link.article?.publishedAt && (
+				<Detail
+					icon={<Calendar />}
+					label="Published"
+					value={publishedOf(link.article.publishedAt)}
+				/>
+			)}
 			<Detail icon={<LinkIcon />} label="Address" value={addressOf(link)} />
 			<Detail icon={<Clock />} label="Saved" value={longSavedAt(savedDateOf(link), new Date())} />
 		</dl>

@@ -53,6 +53,7 @@ colors:
     danger: "{colors.red.400}"
 fonts:
   sans: '"Geist Variable", ui-sans-serif, system-ui, sans-serif'
+  mono: '"Geist Mono Variable", ui-monospace, monospace'
 typography:
   xs: { fontFamily: "{fonts.sans}", fontSize: 0.75rem, lineHeight: 1rem }
   sm: { fontFamily: "{fonts.sans}", fontSize: 0.875rem, lineHeight: 1.25rem }
@@ -135,7 +136,7 @@ Deprecated: the shadcn names in `deprecated` (front matter) still work as aliase
 
 ## Typography
 
-One family, Geist (`font-sans`), loaded from `@fontsource-variable/geist`. Five sizes, as Tailwind's `text-*` classes:
+One family, Geist (`font-sans`), loaded from `@fontsource-variable/geist`. Geist Mono (`font-mono`, from `@fontsource-variable/geist-mono`) is for code in articles only. Five sizes, as Tailwind's `text-*` classes:
 
 - **xl** (28px): The page title, once per screen.
 - **lg** (20px): Section headings.

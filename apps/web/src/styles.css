@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 /* The design tokens, generated from DESIGN.md. Light and dark follow `prefers-color-scheme`. */
 @import "./theme.gen.css";
 
@@ -11,5 +12,78 @@
 	}
 	body {
 		@apply bg-surface-frame font-sans text-content-primary;
+	}
+}
+
+/* A fetched article in the reader (plan stage 3a). The stored HTML has no classes (the server keeps an
+   allow-list of tags), so it is styled by element, with DESIGN.md's roles only. Paper: "Home – article". */
+@layer components {
+	.article-body {
+		@apply flex flex-col gap-5 text-base/7 wrap-anywhere text-content-primary;
+	}
+	.article-body :where(h2, h3, h4, h5, h6) {
+		@apply pt-3 text-lg font-semibold tracking-tight;
+	}
+	.article-body :where(h4, h5, h6) {
+		@apply text-base;
+	}
+	.article-body :where(a) {
+		@apply text-accent underline underline-offset-2;
+	}
+	/* Sites often make each heading a link to itself: keep it reading as a heading. */
+	.article-body :where(h2, h3, h4, h5, h6) :where(a) {
+		@apply text-content-primary no-underline;
+	}
+	.article-body :where(ul, ol) {
+		@apply flex flex-col gap-2 pl-6;
+	}
+	.article-body :where(ul) {
+		@apply list-disc;
+	}
+	.article-body :where(ol) {
+		@apply list-decimal;
+	}
+	.article-body :where(li)::marker {
+		@apply text-content-tertiary;
+	}
+	.article-body :where(li > ul, li > ol) {
+		@apply pt-2;
+	}
+	.article-body :where(blockquote) {
+		@apply border-l-2 border-border-strong pl-4 text-content-secondary italic;
+	}
+	.article-body :where(pre) {
+		@apply overflow-x-auto rounded-md border border-border-default bg-surface-sunken px-4 py-3.5 font-mono text-sm/6;
+	}
+	.article-body :where(code) {
+		@apply font-mono text-sm;
+	}
+	.article-body :where(:not(pre) > code) {
+		@apply rounded-sm bg-fill-subtle px-1 py-0.5;
+	}
+	.article-body :where(img) {
+		@apply h-auto max-w-full rounded-md;
+	}
+	.article-body :where(figure) {
+		@apply flex flex-col gap-2;
+	}
+	.article-body :where(figcaption) {
+		@apply text-sm text-content-secondary;
+	}
+	.article-body :where(hr) {
+		@apply border-border-default;
+	}
+	.article-body :where(table) {
+		@apply block overflow-x-auto text-sm;
+	}
+	.article-body :where(th, td) {
+		@apply border border-border-default px-3 py-2 text-left align-top;
+	}
+	.article-body :where(th) {
+		@apply font-semibold;
+	}
+	/* Paragraphs inside quotes and list items: the column's gap doesn't reach them. */
+	.article-body :where(blockquote, li) > :where(p + p) {
+		@apply mt-3;
 	}
 }

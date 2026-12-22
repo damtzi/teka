@@ -12,16 +12,36 @@ const links = [
 		id: "019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d3e",
 		url: "https://www.inkandswitch.com/local-first/",
 		title: "Local-first software",
-		savedAt: "2026-12-22T10:00:00.000Z"
+		savedAt: "2026-12-22T10:00:00.000Z",
+		status: "ready",
+		failure: null,
+		article: {
+			kind: "article",
+			title: "Local-first software: You own your data",
+			author: "Martin Kleppmann",
+			siteName: "Ink & Switch",
+			publishedAt: "2019-04-01",
+			excerpt: "You own your data, in spite of the cloud.",
+			readingMinutes: 32
+		}
 	},
 	{
 		_tag: "Link",
 		id: "019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d3f",
 		url: "https://developers.cloudflare.com/d1/",
 		title: "Cloudflare D1 docs",
-		savedAt: "2026-12-21T10:00:00.000Z"
+		savedAt: "2026-12-21T10:00:00.000Z",
+		status: "blocked",
+		failure: "refused",
+		article: null
 	}
 ];
+
+// The stored article, with what DOMPurify must remove if the server ever let it through.
+const content = {
+	kind: "article",
+	html: '<p>Cloud apps are popular.</p><img src="https://x.example/a.png" onerror="window.hacked = 1"><a href="javascript:alert(1)">bad</a>'
+};
 
 let requests: Array<string> = [];
 
@@ -36,9 +56,16 @@ beforeEach(() => {
 		addEventListener: () => {},
 		removeEventListener: () => {}
 	}));
-	vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+	vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
 		const url = new URL(input instanceof Request ? input.url : String(input), "http://localhost");
-		requests.push(url.pathname);
+		const method = input instanceof Request ? input.method : (init?.method ?? "GET");
+		requests.push(method === "GET" ? url.pathname : `${method} ${url.pathname}`);
+		if (url.pathname === `/api/links/${links[0]!.id}/content`) return Response.json(content);
+		const refetch = url.pathname.match(/^\/api\/links\/(.+)\/fetch$/)?.[1];
+		if (refetch !== undefined) {
+			const link = links.find((candidate) => candidate.id === refetch)!;
+			return Response.json({ ...link, status: "pending", failure: null }, { status: 202 });
+		}
 		if (url.pathname === "/api/auth/get-session") {
 			return Response.json({ user: { id: "user-1", email: "ada@example.com", name: "Ada" } });
 		}
@@ -122,4 +149,21 @@ it("keeps focus mode in the URL and leaves it with Esc", async () => {
 	await act(async () => void fireEvent.keyDown(window, { key: "Escape" }));
 	assert.deepStrictEqual(router.state.location.search, {});
 	assert.strictEqual(router.state.location.pathname, `/links/${links[1]!.id}`);
+});
+
+it("shows the article, cleaned again in the browser", async () => {
+	await open(`/links/${links[0]!.id}`);
+	await screen.findByText("Cloud apps are popular.");
+	const body = screen.getByText("Cloud apps are popular.").parentElement!;
+	assert.notInclude(body.innerHTML, "onerror");
+	assert.notInclude(body.innerHTML, "javascript:");
+	// The author is in the list's row and the reader's byline.
+	assert.isNotEmpty(screen.getAllByText("Martin Kleppmann", { exact: false }));
+});
+
+it("shows why a blocked link has no article, and retries it", async () => {
+	await open(`/links/${links[1]!.id}`);
+	await screen.findByText("developers.cloudflare.com blocked fetching");
+	await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Retry" })));
+	assert.include(requests, `POST /api/links/${links[1]!.id}/fetch`);
 });

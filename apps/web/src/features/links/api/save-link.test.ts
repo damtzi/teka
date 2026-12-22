@@ -48,7 +48,10 @@ describe("saveLink", () => {
 					id: "019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d3e",
 					url: "https://example.com/",
 					title: null,
-					savedAt: "2026-12-07T10:00:00.000Z"
+					savedAt: "2026-12-07T10:00:00.000Z",
+					status: "pending",
+					failure: null,
+					article: null
 				})
 			);
 			assert.strictEqual(error, undefined);

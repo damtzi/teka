@@ -14,7 +14,8 @@ import {
 import { SavedItem, SavedItemList, SavedItemSkeleton } from "#components/ui/saved-item.tsx";
 import { listLinksQuery } from "#features/links/api/list-links.ts";
 import { groupByDay, shortSavedAt } from "#lib/dates.ts";
-import { savedDateOf, siteOf, titleOf } from "./link-text.ts";
+import { readingTimeOf, savedDateOf, siteOf, statusLineOf, titleOf } from "./link-text.ts";
+import { useRefetchLink } from "./use-refetch-link.ts";
 
 // Home's list column: the signed-in user's links, newest first, grouped by day (Today, Yesterday,
 // Earlier), with "Load more" at the end (DESIGN.md, Responsive: paging). The open link's row is
@@ -28,6 +29,7 @@ export function HomeList({
 	readonly openId: LinkId | undefined;
 }) {
 	const links = useInfiniteQuery(listLinksQuery(userId));
+	const retry = useRefetchLink(userId);
 	const all = links.data?.pages.flatMap((page) => page.links);
 	const list = useRef<HTMLDivElement>(null);
 
@@ -81,7 +83,14 @@ export function HomeList({
 										render={<Link to="/links/$linkId" params={{ linkId: link.id }} />}
 										title={titleOf(link)}
 										site={siteOf(link)}
+										author={link.article?.author ?? null}
+										excerpt={link.article?.excerpt ?? null}
+										readingTime={readingTimeOf(link)}
 										savedAt={shortSavedAt(savedDateOf(link), new Date())}
+										status={link.status}
+										statusText={statusLineOf(link)}
+										onRetry={() => retry.mutate(link.id)}
+										retrying={retry.isPending && retry.variables === link.id}
 									/>
 								))}
 							</SavedItemList>
