@@ -155,6 +155,26 @@ Signed-in pages share one app shell, on `surface-frame`:
 
 Focus mode hides the top bar and the sidebar. Sign-in and sign-up have no shell.
 
+### Responsive
+
+Two layouts, switched at Tailwind's `md` (768px), where shadcn's Sidebar turns into a sheet (`useIsMobile`), and one more step at `lg` (1024px), where the list and the reader fit side by side. Design every screen at 390px (phone) and 1440px (desktop) together, and check 768px (tablet).
+
+| Region                                    | Phone (< 768)                                                  | Tablet (768–1023)                       | Desktop (≥ 1024)                                     |
+| ----------------------------------------- | -------------------------------------------------------------- | --------------------------------------- | ---------------------------------------------------- |
+| Top bar                                   | 56px: menu button, logo, search icon, primary "+" icon Button  | 48px; the search trigger shrinks to fit | 48px; search trigger up to 440px                     |
+| Sidebar                                   | Sheet from the left, 288px, over a scrim; closes on navigation | Inset, 232px                            | Inset, 232px                                         |
+| Main panel                                | Full width, rounded top corners, no side gap                   | Inset panel                             | Inset panel                                          |
+| Home                                      | The list, full width                                           | The list, full width                    | List column (380px) and a "Select a link" pane       |
+| Reader (`/links/$linkId`, nested in Home) | Replaces the list; back arrow                                  | Replaces the list; close                | Beside the list; details panel on the right (toggle) |
+| Details                                   | Bottom sheet                                                   | Bottom sheet                            | Side panel in the reader                             |
+| Save link                                 | Bottom sheet above the keyboard                                | Popover from the top bar                | Popover from the top bar                             |
+| Search                                    | `SearchMenu`, pinned to the top                                | `SearchMenu` dialog                     | `SearchMenu` dialog                                  |
+
+- **Touch targets:** on phone, icon Buttons are at least 36px (`size="icon-lg"`) with 4px between them; list rows are tappable over their full width.
+- **Nothing only on hover or keyboard:** each shortcut (`j`/`k`, `/`, `Esc`, `⇧F`) has a visible control: previous and next, search, close or back, focus.
+- **Breakpoints in CSS:** use `md:` and `lg:` classes. Use `useIsMobile` only where a different component renders (bottom sheet instead of popover).
+- **Paging:** long lists end with a "Load more" Button, not infinite scroll.
+
 ## Elevation & Depth
 
 Depth comes mostly from surfaces and borders. Shadows are light, and only for things above the page.
