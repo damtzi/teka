@@ -1,0 +1,18 @@
+import { layoutStyles, type ComponentMeta } from "#lib/component-meta.ts";
+
+export const savedItemMeta = {
+	component: "SavedItem",
+	whenNotToUse: [
+		{
+			when: "A row that is not a saved link, such as a folder or a setting",
+			why: "SavedItem shows a link's site, title and date, and opens it in the reader.",
+			instead: "<Item>"
+		}
+	],
+	aliases: ["link row", "list row", "saved link", "library item"],
+	// Rows go in a <SavedItemList label="Today">. The router's <Link> marks the open link
+	// aria-current="page", which draws the selected fill. <SavedItemSkeleton /> while it loads.
+	example:
+		'<SavedItemList label="Today"><SavedItem render={<Link to="/links/$linkId" params={{ linkId: link.id }} />} title="Local-first software" site="inkandswitch.com" savedAt="2h ago" /></SavedItemList>',
+	allowedStyles: layoutStyles
+} as const satisfies ComponentMeta;

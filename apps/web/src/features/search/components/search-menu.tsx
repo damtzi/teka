@@ -6,11 +6,7 @@ import {
 	CommandInput,
 	CommandList
 } from "#components/ui/command.tsx";
-
-// Whether a key press is typing into a field, where `/` must stay a character.
-const typing = (target: EventTarget | null) =>
-	target instanceof HTMLElement &&
-	(target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+import { isTyping } from "#lib/keyboard.ts";
 
 // The command menu the top bar's search trigger and `/` open. Empty until search exists (plan
 // stage 7): it shows only that search is coming.
@@ -24,7 +20,7 @@ export function SearchMenu({
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
-			if (typing(event.target)) return;
+			if (isTyping(event.target)) return;
 			event.preventDefault();
 			onOpenChange(true);
 		};

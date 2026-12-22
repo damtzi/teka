@@ -1,6 +1,13 @@
 import { sessionQuery } from "#features/auth/api/get-session.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Outlet, redirect, useRouter } from "@tanstack/react-router";
+import {
+	createFileRoute,
+	Outlet,
+	redirect,
+	useRouter,
+	useRouterState,
+	useSearch
+} from "@tanstack/react-router";
 import { useState } from "react";
 import { AppSidebar } from "#components/ui/app-sidebar.tsx";
 import { SidebarInset, SidebarProvider } from "#components/ui/sidebar.tsx";
@@ -11,7 +18,9 @@ import { SearchMenu } from "#features/search/components/search-menu.tsx";
 import { runtime } from "#lib/runtime.ts";
 
 // The pages that need an account, inside the app shell (DESIGN.md, Layout). Signed-out visitors
-// go to the sign-in page.
+// go to the sign-in page. Focus mode (`?focus=1`, on an open link) hides the top bar and the sidebar,
+// and the main panel fills the window. On phones an open link hides the top bar too: the reader's
+// toolbar, with its back arrow, takes its place (DESIGN.md, Responsive).
 export const Route = createFileRoute("/_authed")({
 	beforeLoad: async ({ context }) => {
 		const session = await context.queryClient.fetchQuery(sessionQuery);
@@ -28,6 +37,10 @@ function Authed() {
 	const queryClient = useQueryClient();
 	const router = useRouter();
 	const [searchOpen, setSearchOpen] = useState(false);
+	const focus = useSearch({ strict: false }).focus === 1;
+	const linkOpen = useRouterState({
+		select: (state) => state.location.pathname.startsWith("/links/")
+	});
 	const signOut = useMutation({
 		mutationFn: () => runtime.runPromise(Auth.use((auth) => auth.signOut)),
 		// The guard refetches the session and shows the outcome: still signed in, signed out,
@@ -39,20 +52,26 @@ function Authed() {
 	});
 	return (
 		// The provider is a column: the top bar, then the sidebar and the main panel side by side.
-		<SidebarProvider className="flex-col">
-			<TopBar
-				onSearch={() => setSearchOpen(true)}
-				// Keyed by user, so another account starts with an empty draft.
-				action={<SaveLink key={session.user.id} userId={session.user.id} />}
-			/>
-			<div className="flex min-h-0 flex-1">
-				<AppSidebar
-					className="top-12"
-					user={session.user}
-					signingOut={signOut.isPending}
-					onSignOut={() => signOut.mutate()}
+		// The shell fills the window exactly; the panels inside scroll on their own.
+		<SidebarProvider className="h-svh min-h-0 flex-col">
+			{!focus && (
+				<TopBar
+					className={linkOpen ? "max-md:hidden" : undefined}
+					onSearch={() => setSearchOpen(true)}
+					// Keyed by user, so another account starts with an empty draft.
+					action={<SaveLink key={session.user.id} userId={session.user.id} />}
 				/>
-				<SidebarInset>
+			)}
+			<div className="flex min-h-0 flex-1">
+				{!focus && (
+					<AppSidebar
+						className="top-12"
+						user={session.user}
+						signingOut={signOut.isPending}
+						onSignOut={() => signOut.mutate()}
+					/>
+				)}
+				<SidebarInset full={focus}>
 					<Outlet />
 				</SidebarInset>
 			</div>

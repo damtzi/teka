@@ -295,14 +295,24 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
 	);
 }
 
-function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
+function SidebarInset({
+	className,
+	full = false,
+	...props
+}: React.ComponentProps<"main"> & {
+	/** Fills the window with no inset, such as in focus mode. */
+	full?: boolean;
+}) {
 	return (
 		<main
 			data-slot="sidebar-inset"
 			className={cn(
 				// The main panel (DESIGN.md, Layout): a hairline and shadow-raised, 8px from the right and
-				// bottom edges. The top bar sits right above it, so no top margin.
-				"relative flex w-full flex-1 flex-col bg-surface-page md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-lg md:peer-data-[variant=inset]:shadow-raised md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-border-default md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2",
+				// bottom edges. The top bar sits right above it, so no top margin. Below md (DESIGN.md,
+				// Responsive) it spans the width, with rounded top corners and the hairline.
+				"relative flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-surface-page",
+				!full &&
+					"max-md:rounded-t-lg max-md:ring-1 max-md:ring-border-default md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:mt-0 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-lg md:peer-data-[variant=inset]:shadow-raised md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-border-default md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2",
 				className
 			)}
 			{...props}
