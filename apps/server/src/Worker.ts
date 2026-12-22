@@ -1,11 +1,16 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as SQL from "@alchemy.run/cloudflare/D1/SQL";
-import { Effect, Layer } from "effect";
-import { HttpRouter, HttpServerRequest } from "effect/http";
+import { RuntimeContext } from "alchemy";
+import { Duration, Effect, Layer, Option, Stream } from "effect";
+import { FetchHttpClient, HttpRouter, HttpServerRequest } from "effect/http";
 import { Auth } from "./Auth.ts";
 import { Database } from "./Database.ts";
+import { decodeMessage, fetchLink, giveUp } from "./FetchLinks.ts";
+import { FetchQueue } from "./FetchQueue.ts";
 import { ApiLive } from "./Http.ts";
+import { LinkContentStore } from "./LinkContentStore.ts";
 import { LinksD1 } from "./LinksD1.ts";
+import { FetchLinksDeadLetters, FetchLinksQueue } from "./Queues.ts";
 
 export default class Worker extends Cloudflare.Worker<Worker>()(
 	"Worker",
@@ -23,13 +28,57 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
 	Effect.gen(function* () {
 		const auth = yield* Auth;
 		const d1 = yield* Cloudflare.D1.QueryDatabase(Database);
+		const fetchLinks = yield* FetchLinksQueue;
+		const deadLetters = yield* FetchLinksDeadLetters;
+		const queue = yield* Cloudflare.Queues.WriteQueue(fetchLinks);
+
+		const Sql = SQL.D1Layer(d1);
+		const Store = LinkContentStore.layer.pipe(Layer.provide(Sql));
+		// Sending can fail (the queue is down): the link stays `pending` and Retry recovers it.
+		const Queue = Layer.succeed(FetchQueue, {
+			send: (linkId) =>
+				queue.send({ linkId }).pipe(
+					Effect.catch((error) => Effect.logError("Couldn't queue a link", linkId, error)),
+					Effect.provide(RuntimeContext.phantom)
+				)
+		});
 
 		// Built once when the Worker starts; each request then runs through it.
 		const api = yield* HttpRouter.toHttpEffect(
 			ApiLive.pipe(
-				Layer.provide(LinksD1.pipe(Layer.provide(SQL.D1Layer(d1)))),
+				Layer.provide(LinksD1.pipe(Layer.provide([Sql, Store, Queue]))),
 				Layer.provide(Layer.succeed(Auth, auth))
 			)
+		);
+
+		const Consumer = Layer.mergeAll(Sql, Store, FetchHttpClient.layer);
+
+		// One link per invocation, so each gets the whole CPU budget and its own retries. A
+		// `Transient` failure retries the message: 30 seconds, then longer, then the dead letters.
+		yield* Cloudflare.Queues.consumeQueueMessages(
+			fetchLinks,
+			{
+				batchSize: 1,
+				maxRetries: 3,
+				retryDelay: Duration.seconds(30),
+				deadLetterQueue: deadLetters
+			},
+			(messages) =>
+				Stream.runForEach(messages, (message) =>
+					Option.match(decodeMessage(message.body), {
+						onNone: () => Effect.logError("Dropped a malformed message", message.body),
+						onSome: ({ linkId }) => fetchLink(linkId)
+					})
+				).pipe(Effect.provide(Consumer))
+		);
+
+		yield* Cloudflare.Queues.consumeQueueMessages(deadLetters, (messages) =>
+			Stream.runForEach(messages, (message) =>
+				Option.match(decodeMessage(message.body), {
+					onNone: () => Effect.void,
+					onSome: ({ linkId }) => giveUp(linkId)
+				})
+			).pipe(Effect.provide(Consumer))
 		);
 
 		return {
@@ -42,5 +91,12 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
 				return yield* api;
 			})
 		};
-	}).pipe(Effect.provide([Auth.layer, Cloudflare.D1.QueryDatabaseBinding]))
+	}).pipe(
+		Effect.provide([
+			Auth.layer,
+			Cloudflare.D1.QueryDatabaseBinding,
+			Cloudflare.Queues.WriteQueueBinding,
+			Cloudflare.Queues.EventSourceLive
+		])
+	)
 ) {}

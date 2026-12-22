@@ -1,4 +1,10 @@
 import {
+	AlreadyFetching,
+	ArticleContent,
+	ArticleSummary,
+	ContentNotReady,
+	FetchFailure,
+	FetchStatus,
 	InvalidCursor,
 	Link,
 	LinkAlreadySaved,
@@ -7,21 +13,53 @@ import {
 	Links,
 	LinkTitle,
 	LinkUrl,
-	normalizeUrl
+	normalizeUrl,
+	type UserId
 } from "@teka/domain";
 import { DateTime, Effect, Layer, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient } from "effect/sql";
+import { FetchQueue } from "./FetchQueue.ts";
+import { LinkContentStore } from "./LinkContentStore.ts";
 
 const LinkRow = Schema.Struct({
 	id: LinkId,
 	url: LinkUrl,
 	title: LinkTitle,
-	saved_at: Schema.DateTimeUtcFromString
+	saved_at: Schema.DateTimeUtcFromString,
+	status: FetchStatus,
+	failure: Schema.NullOr(FetchFailure),
+	// From `link_content`, NULL until an article is stored.
+	content_kind: Schema.NullOr(Schema.Literals(["article"])),
+	content_title: Schema.NullOr(Schema.String),
+	author: Schema.NullOr(Schema.String),
+	site_name: Schema.NullOr(Schema.String),
+	published_at: Schema.NullOr(Schema.String),
+	excerpt: Schema.NullOr(Schema.String),
+	reading_minutes: Schema.NullOr(Schema.Int)
 });
 
-const toLink = ({ saved_at, ...row }: typeof LinkRow.Type) =>
-	new Link({ ...row, savedAt: saved_at });
+const toLink = (row: typeof LinkRow.Type) =>
+	new Link({
+		id: row.id,
+		url: row.url,
+		title: row.title,
+		savedAt: row.saved_at,
+		status: row.status,
+		failure: row.failure,
+		article:
+			row.content_kind === null || row.status !== "ready"
+				? null
+				: new ArticleSummary({
+						kind: row.content_kind,
+						title: row.content_title,
+						author: row.author,
+						siteName: row.site_name,
+						publishedAt: row.published_at,
+						excerpt: row.excerpt,
+						readingMinutes: row.reading_minutes ?? 1
+					})
+	});
 
 const decodeRows = Schema.decodeUnknownEffect(Schema.Array(LinkRow));
 
@@ -40,6 +78,23 @@ export const LinksD1 = Layer.effect(
 	Effect.gen(function* () {
 		const sql = yield* SqlClient.SqlClient;
 		const random = yield* SecureRandom.SecureRandom;
+		const queue = yield* FetchQueue;
+		const store = yield* LinkContentStore;
+
+		// The list's columns: never the body (ADR 8).
+		const select = sql`
+			SELECT l.id, l.url, l.title, l.saved_at, l.status, l.failure,
+				c.kind AS content_kind, c.title AS content_title, c.author, c.site_name, c.published_at,
+				c.excerpt, c.reading_minutes
+			FROM links l LEFT JOIN link_content c ON c.link_id = l.id
+		`;
+
+		// user_id in the WHERE clause: another user's row never leaves the database.
+		const find = (userId: UserId, id: LinkId) =>
+			sql`${select} WHERE l.id = ${id} AND l.user_id = ${userId}`.pipe(
+				Effect.flatMap(decodeRows),
+				Effect.map((rows) => rows[0])
+			);
 
 		const save = Effect.fn("Links.save")(
 			function* ({ userId, url, title }: Parameters<Links["Service"]["save"]>[0]) {
@@ -48,8 +103,8 @@ export const LinksD1 = Layer.effect(
 				const normalizedUrl = normalizeUrl(url);
 
 				const inserted = yield* sql`
-					INSERT INTO links (id, user_id, url, normalized_url, title, saved_at)
-					VALUES (${id}, ${userId}, ${url.href}, ${normalizedUrl}, ${title}, ${DateTime.formatIso(savedAt)})
+					INSERT INTO links (id, user_id, url, normalized_url, title, saved_at, status)
+					VALUES (${id}, ${userId}, ${url.href}, ${normalizedUrl}, ${title}, ${DateTime.formatIso(savedAt)}, 'pending')
 					ON CONFLICT (user_id, normalized_url) DO NOTHING
 					RETURNING id
 				`;
@@ -59,7 +114,17 @@ export const LinksD1 = Layer.effect(
 					`;
 					return yield* new LinkAlreadySaved({ linkId: LinkId.make(existing!.id) });
 				}
-				return new Link({ id, url, title, savedAt });
+				// If sending fails the save still stands: the link is `pending`, and Retry recovers it.
+				yield* queue.send(id);
+				return new Link({
+					id,
+					url,
+					title,
+					savedAt,
+					status: "pending",
+					failure: null,
+					article: null
+				});
 			},
 			Effect.catchTag("SqlError", Effect.die)
 		);
@@ -73,10 +138,10 @@ export const LinksD1 = Layer.effect(
 
 				// One extra row tells us whether there is a next page.
 				const rows = yield* sql`
-					SELECT id, url, title, saved_at FROM links
-					WHERE user_id = ${userId}
-					${after === null ? sql`` : sql`AND (saved_at, id) < (${DateTime.formatIso(after.savedAt)}, ${after.id})`}
-					ORDER BY saved_at DESC, id DESC
+					${select}
+					WHERE l.user_id = ${userId}
+					${after === null ? sql`` : sql`AND (l.saved_at, l.id) < (${DateTime.formatIso(after.savedAt)}, ${after.id})`}
+					ORDER BY l.saved_at DESC, l.id DESC
 					LIMIT ${limit + 1}
 				`.pipe(Effect.flatMap(decodeRows));
 
@@ -93,21 +158,45 @@ export const LinksD1 = Layer.effect(
 			Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die })
 		);
 
-		// user_id in the WHERE clause: another user's row never leaves the database.
 		const get = Effect.fn("Links.get")(
 			function* ({ userId, id }: Parameters<Links["Service"]["get"]>[0]) {
-				const [row] = yield* sql`
-					SELECT id, url, title, saved_at FROM links
-					WHERE id = ${id} AND user_id = ${userId}
-				`.pipe(Effect.flatMap(decodeRows));
-				if (row === undefined) {
-					return yield* new LinkNotFound();
-				}
+				const row = yield* find(userId, id);
+				if (row === undefined) return yield* new LinkNotFound();
 				return toLink(row);
 			},
 			Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die })
 		);
 
-		return Links.of({ save, list, get });
+		const content = Effect.fn("Links.content")(
+			function* ({ userId, id }: Parameters<Links["Service"]["content"]>[0]) {
+				const row = yield* find(userId, id);
+				if (row === undefined) return yield* new LinkNotFound();
+				const body = row.status === "ready" ? yield* store.get(id) : null;
+				if (body === null) return yield* new ContentNotReady({ status: row.status });
+				return new ArticleContent({ kind: "article", html: body.html });
+			},
+			Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die })
+		);
+
+		const refetch = Effect.fn("Links.refetch")(
+			function* ({ userId, id }: Parameters<Links["Service"]["refetch"]>[0]) {
+				// Only a link that is not already pending: a double-click queues it once.
+				const updated = yield* sql`
+					UPDATE links SET status = 'pending', failure = NULL
+					WHERE id = ${id} AND user_id = ${userId} AND status != 'pending'
+					RETURNING id
+				`;
+				if (updated.length === 0) {
+					const row = yield* find(userId, id);
+					return yield* row === undefined ? new LinkNotFound() : new AlreadyFetching();
+				}
+				yield* queue.send(id);
+				const row = yield* find(userId, id);
+				return toLink(row!);
+			},
+			Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die })
+		);
+
+		return Links.of({ save, list, get, content, refetch });
 	})
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto));

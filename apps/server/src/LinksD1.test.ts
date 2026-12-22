@@ -1,28 +1,45 @@
-import { readFileSync } from "node:fs";
-import { SqliteClient } from "@effect/sql-sqlite-node";
 import { assert, describe, it } from "@effect/vitest";
-import { InvalidCursor, LinkAlreadySaved, LinkId, LinkNotFound, Links, UserId } from "@teka/domain";
+import {
+	AlreadyFetching,
+	ContentNotReady,
+	InvalidCursor,
+	LinkAlreadySaved,
+	LinkId,
+	LinkNotFound,
+	Links,
+	UserId
+} from "@teka/domain";
 import { DateTime, Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
+import { FetchQueue } from "./FetchQueue.ts";
+import { LinkContentStore } from "./LinkContentStore.ts";
 import { LinksD1 } from "./LinksD1.ts";
+import { TestDatabase } from "./TestDatabase.ts";
 
-const migration = readFileSync(new URL("../migrations/0001_links.sql", import.meta.url), "utf8");
+// What `save` and `refetch` sent to the queue, newest last.
+let sent: Array<LinkId> = [];
 
-// A fresh in-memory SQLite database with our migration applied. better-auth owns the real
-// `user` table, so a one-column stand-in satisfies the foreign key.
-const Database = Layer.effectDiscard(
-	Effect.gen(function* () {
-		const sql = yield* SqlClient.SqlClient;
-		yield* sql`CREATE TABLE "user" (id TEXT PRIMARY KEY)`;
-		yield* sql`INSERT INTO "user" (id) VALUES ('alice'), ('bob')`;
-		for (const statement of migration.split(";").filter((s) => s.trim() !== "")) {
-			yield* sql.unsafe(statement);
-		}
+const TestLinks = Layer.unwrap(
+	Effect.sync(() => {
+		sent = [];
+		return LinksD1.pipe(
+			Layer.provideMerge(LinkContentStore.layer),
+			Layer.provide(FetchQueue.layerTest(sent)),
+			Layer.provideMerge(TestDatabase())
+		);
 	})
-).pipe(Layer.provideMerge(SqliteClient.layer({ filename: ":memory:" })));
+);
 
-const TestLinks = LinksD1.pipe(Layer.provide(Database));
+const article = {
+	title: "Local-first software",
+	author: "Martin Kleppmann",
+	siteName: "Ink & Switch",
+	publishedAt: "2019-04-01",
+	excerpt: "You own your data.",
+	readingMinutes: 32,
+	html: "<p>Hello</p>"
+};
 
 const alice = UserId.make("alice");
 const bob = UserId.make("bob");
@@ -140,6 +157,76 @@ describe("LinksD1", () => {
 				get(alice, LinkId.make("019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d3e"))
 			);
 			assert.instanceOf(error, LinkNotFound);
+		}).pipe(Effect.provide(TestLinks))
+	);
+
+	it.effect("saves a link as pending and queues it", () =>
+		Effect.gen(function* () {
+			const saved = yield* save(alice, "https://example.com/a");
+			assert.strictEqual(saved.status, "pending");
+			assert.isNull(saved.article);
+			assert.deepStrictEqual(sent, [saved.id]);
+			assert.strictEqual((yield* get(alice, saved.id)).status, "pending");
+		}).pipe(Effect.provide(TestLinks))
+	);
+
+	it.effect("lists a fetched article's summary, never its body", () =>
+		Effect.gen(function* () {
+			const saved = yield* save(alice, "https://example.com/a");
+			const store = yield* LinkContentStore;
+			yield* store.settle(saved.id, { status: "ready", article });
+
+			const [link] = (yield* list(alice, null, 50)).links;
+			assert.strictEqual(link!.status, "ready");
+			assert.strictEqual(link!.article?.title, "Local-first software");
+			assert.strictEqual(link!.article?.readingMinutes, 32);
+			assert.notProperty(link!.article, "html");
+
+			const links = yield* Links;
+			const content = yield* links.content({ userId: alice, id: saved.id });
+			assert.strictEqual(content.html, "<p>Hello</p>");
+		}).pipe(Effect.provide(TestLinks))
+	);
+
+	it.effect("answers ContentNotReady while the article isn't there", () =>
+		Effect.gen(function* () {
+			const saved = yield* save(alice, "https://example.com/a");
+			const links = yield* Links;
+			const error = yield* Effect.flip(links.content({ userId: alice, id: saved.id }));
+			assert.deepStrictEqual(error, new ContentNotReady({ status: "pending" }));
+		}).pipe(Effect.provide(TestLinks))
+	);
+
+	it.effect("refetches a failed link once, and only the owner's", () =>
+		Effect.gen(function* () {
+			const saved = yield* save(alice, "https://example.com/a");
+			const store = yield* LinkContentStore;
+			yield* store.settle(saved.id, { status: "blocked", failure: "refused" });
+			const links = yield* Links;
+
+			const missing = yield* Effect.flip(links.refetch({ userId: bob, id: saved.id }));
+			assert.instanceOf(missing, LinkNotFound);
+
+			const again = yield* links.refetch({ userId: alice, id: saved.id });
+			assert.strictEqual(again.status, "pending");
+			assert.isNull(again.failure);
+			assert.deepStrictEqual(sent, [saved.id, saved.id]);
+
+			// A second click while it is pending queues nothing.
+			const twice = yield* Effect.flip(links.refetch({ userId: alice, id: saved.id }));
+			assert.instanceOf(twice, AlreadyFetching);
+			assert.strictEqual(sent.length, 2);
+		}).pipe(Effect.provide(TestLinks))
+	);
+
+	it.effect("deletes the article when a link is deleted", () =>
+		Effect.gen(function* () {
+			const saved = yield* save(alice, "https://example.com/a");
+			const store = yield* LinkContentStore;
+			yield* store.settle(saved.id, { status: "ready", article });
+			const sql = yield* SqlClient.SqlClient;
+			yield* sql`DELETE FROM links WHERE id = ${saved.id}`;
+			assert.isNull(yield* store.get(saved.id));
 		}).pipe(Effect.provide(TestLinks))
 	);
 });

@@ -31,6 +31,16 @@ const LinksHandlers = HttpApiBuilder.group(Api, "links", (handlers) =>
 				Effect.gen(function* () {
 					const user = yield* CurrentUser;
 					return yield* links.get({ userId: user.id, id: params.id });
+				}),
+			content: ({ params }) =>
+				Effect.gen(function* () {
+					const user = yield* CurrentUser;
+					return yield* links.content({ userId: user.id, id: params.id });
+				}),
+			refetch: ({ params }) =>
+				Effect.gen(function* () {
+					const user = yield* CurrentUser;
+					return yield* links.refetch({ userId: user.id, id: params.id });
 				})
 		});
 	})
