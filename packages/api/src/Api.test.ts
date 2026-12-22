@@ -2,7 +2,7 @@ import { afterAll, assert, describe, it } from "@effect/vitest";
 import { DateTime, Effect, Layer } from "effect";
 import { HttpRouter, HttpServer, HttpServerRequest } from "effect/http";
 import { HttpApiBuilder, HttpApiError, HttpApiMiddleware } from "effect/http-api";
-import { InvalidCursor, Link, LinkAlreadySaved, LinkId, UserId } from "@teka/domain";
+import { InvalidCursor, Link, LinkAlreadySaved, LinkId, LinkNotFound, UserId } from "@teka/domain";
 import { Api } from "./Api.ts";
 import { Authentication, CurrentUser } from "./Authentication.ts";
 
@@ -24,7 +24,18 @@ const LinksHandlers = HttpApiBuilder.group(Api, "links", (handlers) =>
 		list: ({ query }) =>
 			query.cursor === "bad"
 				? Effect.fail(new InvalidCursor())
-				: Effect.succeed({ links: [], nextCursor: null })
+				: Effect.succeed({ links: [], nextCursor: null }),
+		get: ({ params }) =>
+			params.id === linkId
+				? Effect.succeed(
+						new Link({
+							id: params.id,
+							url: new URL("https://example.com/a"),
+							title: "A",
+							savedAt: DateTime.makeUnsafe("2026-12-07T10:00:00.000Z")
+						})
+					)
+				: Effect.fail(new LinkNotFound())
 	})
 );
 
@@ -115,5 +126,36 @@ describe("GET /api/links", () => {
 		const response = await request("GET", `/api/links?limit=${limit}`);
 		assert.strictEqual(response.status, 400);
 		assert.strictEqual(response.headers.get("content-type"), "application/problem+json");
+	});
+});
+
+describe("GET /api/links/:id", () => {
+	it("returns 200 with the link", async () => {
+		const response = await request("GET", `/api/links/${linkId}`);
+		assert.strictEqual(response.status, 200);
+		assert.deepStrictEqual(await response.json(), {
+			_tag: "Link",
+			id: linkId,
+			url: "https://example.com/a",
+			title: "A",
+			savedAt: "2026-12-07T10:00:00.000Z"
+		});
+	});
+
+	it("returns 404 LinkNotFound for a link that is missing or not the user's", async () => {
+		const response = await request("GET", "/api/links/019aef3c-7a10-7c3e-9d2b-000000000000");
+		assert.strictEqual(response.status, 404);
+		assert.deepStrictEqual(await response.json(), { _tag: "LinkNotFound" });
+	});
+
+	it("returns a 400 problem for an id that is not a UUID", async () => {
+		const response = await request("GET", "/api/links/abc");
+		assert.strictEqual(response.status, 400);
+		assert.strictEqual(response.headers.get("content-type"), "application/problem+json");
+	});
+
+	it("returns 401 without a session", async () => {
+		const response = await request("GET", `/api/links/${linkId}`, undefined, false);
+		assert.strictEqual(response.status, 401);
 	});
 });

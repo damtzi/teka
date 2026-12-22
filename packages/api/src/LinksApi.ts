@@ -1,6 +1,15 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
-import { InvalidCursor, Link, LinkAlreadySaved, LinksPage, LinkTitle, LinkUrl } from "@teka/domain";
+import {
+	InvalidCursor,
+	Link,
+	LinkAlreadySaved,
+	LinkId,
+	LinkNotFound,
+	LinksPage,
+	LinkTitle,
+	LinkUrl
+} from "@teka/domain";
 import { Authentication } from "./Authentication.ts";
 
 export class LinksApi extends HttpApiGroup.make("links")
@@ -20,6 +29,12 @@ export class LinksApi extends HttpApiGroup.make("links")
 			},
 			success: LinksPage,
 			error: InvalidCursor.pipe(HttpApiSchema.status(400))
+		}),
+		// An id that is not a UUIDv7 fails the params schema: a 400 problem before the handler runs.
+		HttpApiEndpoint.get("get", "/:id", {
+			params: { id: LinkId },
+			success: Link,
+			error: LinkNotFound.pipe(HttpApiSchema.status(404))
 		})
 	)
 	.middleware(Authentication)

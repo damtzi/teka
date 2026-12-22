@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { SqliteClient } from "@effect/sql-sqlite-node";
 import { assert, describe, it } from "@effect/vitest";
-import { InvalidCursor, LinkAlreadySaved, Links, UserId } from "@teka/domain";
+import { InvalidCursor, LinkAlreadySaved, LinkId, LinkNotFound, Links, UserId } from "@teka/domain";
 import { DateTime, Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
@@ -37,6 +37,12 @@ const list = (userId: UserId, cursor: string | null, limit: number) =>
 	Effect.gen(function* () {
 		const links = yield* Links;
 		return yield* links.list({ userId, cursor, limit });
+	});
+
+const get = (userId: UserId, id: LinkId) =>
+	Effect.gen(function* () {
+		const links = yield* Links;
+		return yield* links.get({ userId, id });
 	});
 
 describe("LinksD1", () => {
@@ -110,5 +116,30 @@ describe("LinksD1", () => {
 				const error = yield* Effect.flip(list(alice, cursor, 50));
 				assert.instanceOf(error, InvalidCursor);
 			}).pipe(Effect.provide(TestLinks))
+	);
+
+	it.effect("gets a saved link by id", () =>
+		Effect.gen(function* () {
+			const saved = yield* save(alice, "https://example.com/a", "A");
+			const link = yield* get(alice, saved.id);
+			assert.deepStrictEqual(link, saved);
+		}).pipe(Effect.provide(TestLinks))
+	);
+
+	it.effect("fails with LinkNotFound for another user's link", () =>
+		Effect.gen(function* () {
+			const bobs = yield* save(bob, "https://example.com/b");
+			const error = yield* Effect.flip(get(alice, bobs.id));
+			assert.instanceOf(error, LinkNotFound);
+		}).pipe(Effect.provide(TestLinks))
+	);
+
+	it.effect("fails with LinkNotFound for an id nobody saved", () =>
+		Effect.gen(function* () {
+			const error = yield* Effect.flip(
+				get(alice, LinkId.make("019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d3e"))
+			);
+			assert.instanceOf(error, LinkNotFound);
+		}).pipe(Effect.provide(TestLinks))
 	);
 });

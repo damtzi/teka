@@ -26,6 +26,11 @@ const LinksHandlers = HttpApiBuilder.group(Api, "links", (handlers) =>
 						cursor: query.cursor ?? null,
 						limit: query.limit ?? 50
 					});
+				}),
+			get: ({ params }) =>
+				Effect.gen(function* () {
+					const user = yield* CurrentUser;
+					return yield* links.get({ userId: user.id, id: params.id });
 				})
 		});
 	})

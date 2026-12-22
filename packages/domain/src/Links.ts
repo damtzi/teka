@@ -1,5 +1,12 @@
 import { Context, Effect, Schema } from "effect";
-import { Link, LinkAlreadySaved, type LinkTitle, type UserId } from "./Link.ts";
+import {
+	Link,
+	LinkAlreadySaved,
+	type LinkId,
+	LinkNotFound,
+	type LinkTitle,
+	type UserId
+} from "./Link.ts";
 
 export const LinksPage = Schema.Struct({
 	links: Schema.Array(Link),
@@ -22,5 +29,9 @@ export class Links extends Context.Service<
 			readonly cursor: string | null;
 			readonly limit: number;
 		}) => Effect.Effect<LinksPage, InvalidCursor>;
+		readonly get: (input: {
+			readonly userId: UserId;
+			readonly id: LinkId;
+		}) => Effect.Effect<Link, LinkNotFound>;
 	}
 >()("@teka/domain/Links") {}

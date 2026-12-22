@@ -3,6 +3,7 @@ import {
 	Link,
 	LinkAlreadySaved,
 	LinkId,
+	LinkNotFound,
 	Links,
 	LinkTitle,
 	LinkUrl,
@@ -92,6 +93,21 @@ export const LinksD1 = Layer.effect(
 			Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die })
 		);
 
-		return Links.of({ save, list });
+		// user_id in the WHERE clause: another user's row never leaves the database.
+		const get = Effect.fn("Links.get")(
+			function* ({ userId, id }: Parameters<Links["Service"]["get"]>[0]) {
+				const [row] = yield* sql`
+					SELECT id, url, title, saved_at FROM links
+					WHERE id = ${id} AND user_id = ${userId}
+				`.pipe(Effect.flatMap(decodeRows));
+				if (row === undefined) {
+					return yield* new LinkNotFound();
+				}
+				return toLink(row);
+			},
+			Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die })
+		);
+
+		return Links.of({ save, list, get });
 	})
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto));

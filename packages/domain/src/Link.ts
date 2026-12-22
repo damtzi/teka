@@ -34,6 +34,10 @@ export class LinkAlreadySaved extends Schema.TaggedError<LinkAlreadySaved>()("Li
 	linkId: LinkId
 }) {}
 
+// Missing, or saved by another user: the API answers both the same, so ids of other users' links
+// stay private.
+export class LinkNotFound extends Schema.TaggedError<LinkNotFound>()("LinkNotFound", {}) {}
+
 export const normalizeUrl = (url: URL): string => {
 	const params = new URLSearchParams(
 		[...url.searchParams].filter(([key]) => !key.startsWith("utm_"))
