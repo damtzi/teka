@@ -16,11 +16,13 @@ import {
 	normalizeUrl,
 	type UserId
 } from "@teka/domain";
+import { LinkChanged } from "@teka/api";
 import { DateTime, Effect, Layer, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient } from "effect/sql";
 import { FetchQueue } from "./FetchQueue.ts";
 import { LinkContentStore } from "./LinkContentStore.ts";
+import { LiveUpdates } from "./LiveUpdates.ts";
 
 const LinkRow = Schema.Struct({
 	id: LinkId,
@@ -80,6 +82,8 @@ export const LinksD1 = Layer.effect(
 		const random = yield* SecureRandom.SecureRandom;
 		const queue = yield* FetchQueue;
 		const store = yield* LinkContentStore;
+		// Other tabs of the user see a save or a Retry at once (ADR 9); this tab refetches itself.
+		const live = yield* LiveUpdates;
 
 		// The list's columns: never the body (ADR 8).
 		const select = sql`
@@ -116,6 +120,7 @@ export const LinksD1 = Layer.effect(
 				}
 				// If sending fails the save still stands: the link is `pending`, and Retry recovers it.
 				yield* queue.send(id);
+				yield* live.notify(userId, new LinkChanged({ id, status: "pending" }));
 				return new Link({
 					id,
 					url,
@@ -191,6 +196,7 @@ export const LinksD1 = Layer.effect(
 					return yield* row === undefined ? new LinkNotFound() : new AlreadyFetching();
 				}
 				yield* queue.send(id);
+				yield* live.notify(userId, new LinkChanged({ id, status: "pending" }));
 				const row = yield* find(userId, id);
 				return toLink(row!);
 			},

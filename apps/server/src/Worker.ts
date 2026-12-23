@@ -1,5 +1,6 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as SQL from "@alchemy.run/cloudflare/D1/SQL";
+import { livePath } from "@teka/api";
 import { RuntimeContext } from "alchemy";
 import { Duration, Effect, Layer, Option, Stream } from "effect";
 import { FetchHttpClient, HttpRouter, HttpServerRequest } from "effect/http";
@@ -10,6 +11,9 @@ import { FetchQueue } from "./FetchQueue.ts";
 import { ApiLive } from "./Http.ts";
 import { LinkContentStore } from "./LinkContentStore.ts";
 import { LinksD1 } from "./LinksD1.ts";
+import { connectLive } from "./LiveSocket.ts";
+import { LiveUpdates } from "./LiveUpdates.ts";
+import { LiveUpdatesObject, LiveUpdatesObjectLive } from "./LiveUpdatesObject.ts";
 import { FetchLinksDeadLetters, FetchLinksQueue } from "./Queues.ts";
 
 export default class Worker extends Cloudflare.Worker<Worker>()(
@@ -31,6 +35,7 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
 		const fetchLinks = yield* FetchLinksQueue;
 		const deadLetters = yield* FetchLinksDeadLetters;
 		const queue = yield* Cloudflare.Queues.WriteQueue(fetchLinks);
+		const liveObjects = yield* LiveUpdatesObject;
 
 		const Sql = SQL.D1Layer(d1);
 		const Store = LinkContentStore.layer.pipe(Layer.provide(Sql));
@@ -43,15 +48,26 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
 				)
 		});
 
+		// Each user's open tabs live in a Durable Object named by the user id (ADR 9).
+		const Live = Layer.succeed(
+			LiveUpdates,
+			LiveUpdates.make((userId, message) =>
+				liveObjects
+					.getByName(userId)
+					.broadcast(message)
+					.pipe(Effect.provide(RuntimeContext.phantom))
+			)
+		);
+
 		// Built once when the Worker starts; each request then runs through it.
 		const api = yield* HttpRouter.toHttpEffect(
 			ApiLive.pipe(
-				Layer.provide(LinksD1.pipe(Layer.provide([Sql, Store, Queue]))),
+				Layer.provide(LinksD1.pipe(Layer.provide([Sql, Store, Queue, Live]))),
 				Layer.provide(Layer.succeed(Auth, auth))
 			)
 		);
 
-		const Consumer = Layer.mergeAll(Sql, Store, FetchHttpClient.layer);
+		const Consumer = Layer.mergeAll(Sql, Store, Live, FetchHttpClient.layer);
 
 		// One link per invocation, so each gets the whole CPU budget and its own retries. A
 		// `Transient` failure retries the message: 30 seconds, then longer, then the dead letters.
@@ -88,11 +104,17 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
 				if (pathname === "/api/auth" || pathname?.startsWith("/api/auth/")) {
 					return yield* auth.fetch;
 				}
+				if (pathname === livePath) {
+					return yield* connectLive(auth.getSession(), (userId, upgrade) =>
+						liveObjects.getByName(userId).fetch(upgrade)
+					);
+				}
 				return yield* api;
 			})
 		};
 	}).pipe(
 		Effect.provide([
+			LiveUpdatesObjectLive,
 			Auth.layer,
 			Cloudflare.D1.QueryDatabaseBinding,
 			Cloudflare.Queues.WriteQueueBinding,

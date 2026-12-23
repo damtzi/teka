@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
+import type { LiveEvent } from "@teka/api";
 import {
 	AlreadyFetching,
 	ContentNotReady,
@@ -15,17 +16,21 @@ import { TestClock } from "effect/testing";
 import { FetchQueue } from "./FetchQueue.ts";
 import { LinkContentStore } from "./LinkContentStore.ts";
 import { LinksD1 } from "./LinksD1.ts";
+import { LiveUpdates } from "./LiveUpdates.ts";
 import { TestDatabase } from "./TestDatabase.ts";
 
-// What `save` and `refetch` sent to the queue, newest last.
+// What `save` and `refetch` sent to the queue and pushed to the tabs, newest last.
 let sent: Array<LinkId> = [];
+let pushed: Array<readonly [UserId, LiveEvent]> = [];
 
 const TestLinks = Layer.unwrap(
 	Effect.sync(() => {
 		sent = [];
+		pushed = [];
 		return LinksD1.pipe(
 			Layer.provideMerge(LinkContentStore.layer),
 			Layer.provide(FetchQueue.layerTest(sent)),
+			Layer.provide(LiveUpdates.layerTest(pushed)),
 			Layer.provideMerge(TestDatabase())
 		);
 	})
@@ -160,12 +165,16 @@ describe("LinksD1", () => {
 		}).pipe(Effect.provide(TestLinks))
 	);
 
-	it.effect("saves a link as pending and queues it", () =>
+	it.effect("saves a link as pending, queues it and tells the user's tabs", () =>
 		Effect.gen(function* () {
 			const saved = yield* save(alice, "https://example.com/a");
 			assert.strictEqual(saved.status, "pending");
 			assert.isNull(saved.article);
 			assert.deepStrictEqual(sent, [saved.id]);
+			assert.deepStrictEqual(
+				pushed.map(([user, event]) => [user, event.id, event.status]),
+				[[alice, saved.id, "pending"]]
+			);
 			assert.strictEqual((yield* get(alice, saved.id)).status, "pending");
 		}).pipe(Effect.provide(TestLinks))
 	);
@@ -211,11 +220,19 @@ describe("LinksD1", () => {
 			assert.strictEqual(again.status, "pending");
 			assert.isNull(again.failure);
 			assert.deepStrictEqual(sent, [saved.id, saved.id]);
+			assert.deepStrictEqual(
+				pushed.map(([user, event]) => [user, event.status]),
+				[
+					[alice, "pending"],
+					[alice, "pending"]
+				]
+			);
 
 			// A second click while it is pending queues nothing.
 			const twice = yield* Effect.flip(links.refetch({ userId: alice, id: saved.id }));
 			assert.instanceOf(twice, AlreadyFetching);
 			assert.strictEqual(sent.length, 2);
+			assert.strictEqual(pushed.length, 2);
 		}).pipe(Effect.provide(TestLinks))
 	);
 

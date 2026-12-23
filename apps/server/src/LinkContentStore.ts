@@ -1,10 +1,14 @@
-import type { FetchFailure, FetchStatus, LinkId } from "@teka/domain";
+import type { FetchFailure, FetchStatus, LinkId, UserId } from "@teka/domain";
 import { Context, DateTime, Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 import type { Article } from "./extract/article.ts";
 
 // The one place that reads and writes article bodies (ADR 8). Moving bodies to R2 later changes
-// this file only. `settle` is where every fetch ends: stage 3b tells the user's Durable Object here.
+// this file only. `settle` is where every fetch ends; it returns the link's owner, whom the caller
+// tells (ADR 9).
+
+type Owner = { readonly user_id: UserId };
+const ownerOf = (rows: ReadonlyArray<Owner>) => rows[0]?.user_id ?? null;
 
 export class LinkContentStore extends Context.Service<
 	LinkContentStore,
@@ -14,7 +18,8 @@ export class LinkContentStore extends Context.Service<
 		/**
 		 * Records how fetching a link ended: the article and `ready`, or a status and reason. One D1
 		 * batch, so the status never says `ready` without the article. Idempotent: an upsert, so a
-		 * message delivered twice writes the same row.
+		 * message delivered twice writes the same row. Returns the link's owner, or `null` when the
+		 * link no longer exists.
 		 */
 		readonly settle: (
 			linkId: LinkId,
@@ -24,7 +29,7 @@ export class LinkContentStore extends Context.Service<
 						readonly status: Exclude<FetchStatus, "ready" | "pending">;
 						readonly failure: FetchFailure | null;
 				  }
-		) => Effect.Effect<void>;
+		) => Effect.Effect<UserId | null>;
 	}
 >()("@teka/server/LinkContentStore") {
 	static readonly layer = Layer.effect(
@@ -45,15 +50,15 @@ export class LinkContentStore extends Context.Service<
 			) {
 				if (outcome.status !== "ready") {
 					// A refetch that fails keeps no stale article.
-					yield* sql.batch([
+					const [, updated] = yield* sql.batch([
 						sql`DELETE FROM link_content WHERE link_id = ${linkId}`,
-						sql`UPDATE links SET status = ${outcome.status}, failure = ${outcome.failure} WHERE id = ${linkId}`
+						sql<Owner>`UPDATE links SET status = ${outcome.status}, failure = ${outcome.failure} WHERE id = ${linkId} RETURNING user_id`
 					]);
-					return;
+					return ownerOf(updated);
 				}
 				const { article } = outcome;
 				const now = DateTime.formatIso(yield* DateTime.now);
-				yield* sql.batch([
+				const [, updated] = yield* sql.batch([
 					sql`
 							INSERT INTO link_content (link_id, kind, title, author, site_name, published_at, excerpt, reading_minutes, body, fetched_at)
 							VALUES (${linkId}, 'article', ${article.title}, ${article.author}, ${article.siteName}, ${article.publishedAt}, ${article.excerpt}, ${article.readingMinutes}, ${article.html}, ${now})
@@ -63,8 +68,9 @@ export class LinkContentStore extends Context.Service<
 								excerpt = excluded.excerpt, reading_minutes = excluded.reading_minutes,
 								body = excluded.body, fetched_at = excluded.fetched_at
 						`,
-					sql`UPDATE links SET status = 'ready', failure = NULL WHERE id = ${linkId}`
+					sql<Owner>`UPDATE links SET status = 'ready', failure = NULL WHERE id = ${linkId} RETURNING user_id`
 				]);
+				return ownerOf(updated);
 			}, Effect.orDie);
 
 			return LinkContentStore.of({ get, settle });

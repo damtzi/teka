@@ -1,10 +1,12 @@
 import { assert, describe, it } from "@effect/vitest";
-import { LinkId } from "@teka/domain";
+import type { LiveEvent } from "@teka/api";
+import { LinkId, type UserId } from "@teka/domain";
 import { Effect, Layer, Predicate } from "effect";
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { fetchLink, giveUp } from "./FetchLinks.ts";
 import { LinkContentStore } from "./LinkContentStore.ts";
+import { LiveUpdates } from "./LiveUpdates.ts";
 import { migrations, runMigration, TestDatabase } from "./TestDatabase.ts";
 
 // The queue consumer's logic over a fake network: each test says what the site answers.
@@ -39,8 +41,17 @@ const site = (make: () => Response | null) =>
 const html = (body: string, status = 200) =>
 	new Response(body, { status, headers: { "content-type": "text/html; charset=utf-8" } });
 
+// What was pushed to the tabs, reset by each test's layer.
+let pushed: Array<readonly [UserId, LiveEvent]> = [];
+
 const Test = (answer: () => Response | null) =>
-	Layer.mergeAll(LinkContentStore.layer, site(answer)).pipe(Layer.provideMerge(TestDatabase()));
+	Layer.mergeAll(
+		LinkContentStore.layer,
+		site(answer),
+		Layer.suspend(() => LiveUpdates.layerTest((pushed = [])))
+	).pipe(Layer.provideMerge(TestDatabase()));
+
+const pushes = () => pushed.map(([user, event]) => [user, event.id, event.status]);
 
 const insertPending = Effect.gen(function* () {
 	const sql = yield* SqlClient.SqlClient;
@@ -70,6 +81,7 @@ describe("fetchLink", () => {
 			assert.strictEqual(result.status, "ready");
 			assert.strictEqual(result.content?.title, "Local-first software");
 			assert.include(result.content?.body, "primary copy");
+			assert.deepStrictEqual(pushes(), [["alice", id, "ready"]]);
 		}).pipe(Effect.provide(Test(() => html(article))))
 	);
 
@@ -81,6 +93,7 @@ describe("fetchLink", () => {
 			yield* fetchLink(id);
 			assert.strictEqual(requests, 1);
 			assert.strictEqual((yield* row).status, "ready");
+			assert.strictEqual(pushed.length, 1);
 		}).pipe(Effect.provide(Test(() => html(article))))
 	);
 
@@ -94,6 +107,7 @@ describe("fetchLink", () => {
 			const result = yield* row;
 			assert.strictEqual(result.status, expected);
 			assert.strictEqual(result.failure, failure);
+			assert.deepStrictEqual(pushes(), [["alice", id, expected]]);
 		}).pipe(Effect.provide(Test(() => html("Nope", status))))
 	);
 
@@ -142,7 +156,17 @@ describe("fetchLink", () => {
 			const error = yield* Effect.flip(fetchLink(id));
 			assert.isTrue(Predicate.isTagged(error, "Transient"));
 			assert.strictEqual((yield* row).status, "pending");
+			assert.deepStrictEqual(pushes(), []);
 		}).pipe(Effect.provide(Test(answer)))
+	);
+
+	it.effect("pushes nothing for a link deleted while it was fetched", () =>
+		Effect.gen(function* () {
+			const store = yield* LinkContentStore;
+			const owner = yield* store.settle(id, { status: "failed", failure: "not_found" });
+			assert.isNull(owner);
+			assert.deepStrictEqual(pushes(), []);
+		}).pipe(Effect.provide(Test(() => null)))
 	);
 });
 
@@ -154,6 +178,7 @@ describe("giveUp", () => {
 			const result = yield* row;
 			assert.strictEqual(result.status, "failed");
 			assert.strictEqual(result.failure, "unreachable");
+			assert.deepStrictEqual(pushes(), [["alice", id, "failed"]]);
 		}).pipe(Effect.provide(Test(() => null)))
 	);
 });
