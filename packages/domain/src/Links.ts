@@ -1,8 +1,7 @@
 import { Context, Effect, Schema } from "effect";
 import {
-	AlreadyFetching,
 	ArticleContent,
-	ContentNotReady,
+	FetchStatus,
 	Link,
 	LinkAlreadySaved,
 	type LinkId,
@@ -18,6 +17,14 @@ export const LinksPage = Schema.Struct({
 export type LinksPage = typeof LinksPage.Type;
 
 export class InvalidCursor extends Schema.TaggedError<InvalidCursor>()("InvalidCursor", {}) {}
+
+// The link has no stored article: it is pending, failed, blocked or too large.
+export class ContentNotReady extends Schema.TaggedError<ContentNotReady>()("ContentNotReady", {
+	status: FetchStatus
+}) {}
+
+// Retry while the link is already being fetched.
+export class AlreadyFetching extends Schema.TaggedError<AlreadyFetching>()("AlreadyFetching", {}) {}
 
 export class Links extends Context.Service<
 	Links,

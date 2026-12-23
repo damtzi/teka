@@ -72,14 +72,6 @@ export class ArticleContent extends Schema.Class<ArticleContent>("ArticleContent
 	html: Schema.String
 }) {}
 
-// The link has no stored article: it is pending, failed, blocked or too large.
-export class ContentNotReady extends Schema.TaggedError<ContentNotReady>()("ContentNotReady", {
-	status: FetchStatus
-}) {}
-
-// Retry while the link is already being fetched.
-export class AlreadyFetching extends Schema.TaggedError<AlreadyFetching>()("AlreadyFetching", {}) {}
-
 export class LinkAlreadySaved extends Schema.TaggedError<LinkAlreadySaved>()("LinkAlreadySaved", {
 	linkId: LinkId
 }) {}
