@@ -61,7 +61,7 @@ Learning focus: queues, consumers, retries and dead-letter queues, idempotency, 
 
 #### 3b. Live updates
 
-A Durable Object per user holds the open tabs' WebSockets (with hibernation, so idle sockets cost nothing). When the consumer marks a link ready or failed, it tells the user's Durable Object, which pushes "link X changed" to the web app, and the web app refetches that link. The polling from 3a goes away.
+ADR 9 records the decisions. A Durable Object per user holds the open tabs' WebSockets (with hibernation, so idle sockets cost nothing), connected at `GET /api/live` with the session cookie. When the consumer settles a link, or a save or Retry changes one, it tells the user's Durable Object, which pushes "link X changed" to the web app, and the web app refetches that link. On every reconnect the app refetches its links. The polling from 3a goes away, with no fallback poll and no "connection lost" indicator.
 
 Done when: a link saved in one tab turns ready in another tab without a reload or polling.
 
