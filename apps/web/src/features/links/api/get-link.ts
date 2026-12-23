@@ -31,19 +31,6 @@ const fromList = (queryClient: QueryClient, userId: string, id: LinkId) => {
 	return link && { link, updatedAt: queryClient.getQueryState(queryKey)?.dataUpdatedAt };
 };
 
-// When this tab first saw each link `pending`, to stop asking after 2 minutes.
-const pendingSince = new Map<LinkId, number>();
-
-const stillPending = (id: LinkId, link: Link | undefined) => {
-	if (link?.status !== "pending") {
-		pendingSince.delete(id);
-		return false;
-	}
-	const since = pendingSince.get(id) ?? Date.now();
-	pendingSince.set(id, since);
-	return Date.now() - since < 2 * 60 * 1000;
-};
-
 // Keyed under `["links", userId]`, so saving a link (which invalidates that key) refetches it too.
 export const getLinkQuery = (queryClient: QueryClient, userId: string, id: LinkId) =>
 	queryOptions<Link, Error>({
@@ -52,7 +39,6 @@ export const getLinkQuery = (queryClient: QueryClient, userId: string, id: LinkI
 		// Seeded from the list when it has the link; it is then as fresh as the list.
 		initialData: () => fromList(queryClient, userId, id)?.link,
 		initialDataUpdatedAt: () => fromList(queryClient, userId, id)?.updatedAt,
-		staleTime: 30 * 1000,
-		// While its article is being fetched, like the list (stage 3b replaces this with a push).
-		refetchInterval: (query) => (stillPending(id, query.state.data) ? 3000 : false)
+		// The server pushes when it changes (ADR 9).
+		staleTime: 30 * 1000
 	});

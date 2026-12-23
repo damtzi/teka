@@ -20,8 +20,9 @@ export default defineConfig({
 		proxy: {
 			// The local Worker from `pnpm --filter @teka/server dev` (ADR 0002). The object form keeps
 			// the browser's `Host` (the string form would rewrite it), so better-auth sees the same
-			// origin as the request's `Origin` and accepts sign-in.
-			"/api": { target: "http://localhost:1337" }
+			// origin as the request's `Origin` and accepts sign-in. `ws` passes the live updates'
+			// WebSocket (`/api/live`, ADR 9) through too.
+			"/api": { target: "http://localhost:1337", ws: true }
 		}
 	},
 	test: {

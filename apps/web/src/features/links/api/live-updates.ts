@@ -1,0 +1,107 @@
+import type { QueryClient } from "@tanstack/react-query";
+import { LinkChanged, livePath, livePing, livePong, LiveMessage } from "@teka/api";
+import { Option, Schema } from "effect";
+
+// The server's "link X changed" pushes (ADR 9). Messages carry no data: each one marks the right
+// queries stale and they refetch through the HTTP API. Pushes are sent once and a closed socket
+// misses them, so every reconnect refetches all of the user's links instead.
+
+const decode = Schema.decodeUnknownOption(LiveMessage);
+
+/** Marks what a message changed as stale; active queries refetch, the others on their next use. */
+export const applyLiveMessage = (queryClient: QueryClient, userId: string, data: unknown) => {
+	const event = decode(data);
+	if (Option.isNone(event) || !(event.value instanceof LinkChanged)) {
+		// A kind of event this build doesn't know: assume any link changed.
+		return queryClient.invalidateQueries({ queryKey: ["links", userId] });
+	}
+	const { id } = event.value;
+	return Promise.all([
+		// The list: a new link, or a row's status, excerpt and reading time.
+		queryClient.invalidateQueries({ queryKey: ["links", userId], exact: true }),
+		// The link, and under it its article (a Retry can change it).
+		queryClient.invalidateQueries({ queryKey: ["links", userId, "link", id] })
+	]);
+};
+
+/** Waits before reconnect attempt `n` (from 0): 1 s, 2 s, 4 s … up to 30 s, with jitter. */
+export const backoff = (attempt: number, random = Math.random) =>
+	Math.round(Math.min(30_000, 1000 * 2 ** attempt) * (0.5 + random() / 2));
+
+const pingEvery = 30_000;
+
+export interface LiveConnectionOptions {
+	readonly onMessage: (data: unknown) => void;
+	/** After a reconnect, not the first connect: messages may have been missed. */
+	readonly onReconnect: () => void;
+	/** For tests. */
+	readonly makeSocket?: (url: string) => WebSocket;
+	readonly url?: string;
+}
+
+/**
+ * Keeps one WebSocket to `/api/live` open until `close()`. Reconnects with backoff when it drops,
+ * at once when the browser comes back online or the tab becomes visible. Sends a ping every 30
+ * seconds so proxies don't drop a quiet connection; Cloudflare answers it without waking the
+ * Durable Object.
+ */
+export const openLiveConnection = (options: LiveConnectionOptions) => {
+	const url =
+		options.url ??
+		`${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}${livePath}`;
+	const makeSocket = options.makeSocket ?? ((target: string) => new WebSocket(target));
+
+	let socket: WebSocket | null = null;
+	let attempt = 0;
+	let opened = false;
+	let closed = false;
+	let retry: ReturnType<typeof setTimeout> | undefined;
+	let ping: ReturnType<typeof setInterval> | undefined;
+
+	const connect = () => {
+		clearTimeout(retry);
+		retry = undefined;
+		const current = makeSocket(url);
+		socket = current;
+		current.addEventListener("open", () => {
+			attempt = 0;
+			if (opened) options.onReconnect();
+			opened = true;
+			ping = setInterval(() => current.send(livePing), pingEvery);
+		});
+		// The keep-alive's answer is not an event (it would read as an unknown one).
+		current.addEventListener("message", (event) => {
+			if (event.data !== livePong) options.onMessage(event.data);
+		});
+		// A refused upgrade (signed out, a deploy) closes without opening: it backs off too.
+		current.addEventListener("close", () => {
+			clearInterval(ping);
+			if (socket !== current || closed) return;
+			socket = null;
+			retry = setTimeout(connect, backoff(attempt++));
+		});
+	};
+
+	// Back online or back in view: try now rather than at the end of the backoff.
+	const wake = () => {
+		if (closed || socket !== null || document.visibilityState === "hidden") return;
+		attempt = 0;
+		connect();
+	};
+	window.addEventListener("online", wake);
+	document.addEventListener("visibilitychange", wake);
+
+	connect();
+
+	return {
+		close: () => {
+			closed = true;
+			clearTimeout(retry);
+			clearInterval(ping);
+			window.removeEventListener("online", wake);
+			document.removeEventListener("visibilitychange", wake);
+			socket?.close(1000);
+			socket = null;
+		}
+	};
+};

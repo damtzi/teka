@@ -14,6 +14,7 @@ import { SidebarInset, SidebarProvider } from "#components/ui/sidebar.tsx";
 import { TopBar } from "#components/ui/top-bar.tsx";
 import { Auth } from "#features/auth/api/auth.ts";
 import { SaveLink } from "#features/links/components/save-link.tsx";
+import { useLiveUpdates } from "#features/links/components/use-live-updates.ts";
 import { SearchMenu } from "#features/search/components/search-menu.tsx";
 import { runtime } from "#lib/runtime.ts";
 
@@ -37,6 +38,7 @@ function Authed() {
 	const queryClient = useQueryClient();
 	const router = useRouter();
 	const [searchOpen, setSearchOpen] = useState(false);
+	useLiveUpdates(session.user.id);
 	const focus = useSearch({ strict: false }).focus === 1;
 	const linkOpen = useRouterState({
 		select: (state) => state.location.pathname.startsWith("/links/")

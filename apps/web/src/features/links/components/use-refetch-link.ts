@@ -5,8 +5,8 @@ import { toast } from "sonner";
 import { refetchLink } from "#features/links/api/link-content.ts";
 import { runtime } from "#lib/runtime.ts";
 
-// Retry, from a row or the reader: the link goes back to `pending`, and the list's polling picks up
-// the result. Already fetching counts as done.
+// Retry, from a row or the reader: the link goes back to `pending`, and the server pushes the result
+// (ADR 9). Already fetching counts as done.
 export function useRefetchLink(userId: string) {
 	const queryClient = useQueryClient();
 	return useMutation({

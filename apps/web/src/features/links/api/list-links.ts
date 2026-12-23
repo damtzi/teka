@@ -1,5 +1,4 @@
-import { infiniteQueryOptions, type InfiniteData } from "@tanstack/react-query";
-import type { LinksPage } from "@teka/domain";
+import { infiniteQueryOptions } from "@tanstack/react-query";
 import { Effect, Schema } from "effect";
 import { ApiClient } from "#lib/api-client.ts";
 import { runtime } from "#lib/runtime.ts";
@@ -36,28 +35,7 @@ export const listLinksQuery = (userId: string) =>
 		// `undefined` tells TanStack Query there is no next page.
 		getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
 		staleTime: 30 * 1000,
-		// Until stage 3b pushes changes: while a loaded link is being fetched, ask again every 3
-		// seconds, for 2 minutes at most per link (one stuck in `pending` doesn't poll forever).
-		// Saving, Retry and focusing the window refetch too.
-		refetchInterval: (query) => (waitingFor(query.state.data) ? 3000 : false),
+		// The server pushes changes (`live-updates.ts`, ADR 9). Saving, Retry and focusing the window
+		// refetch too, which covers the time the push socket is down.
 		refetchOnWindowFocus: true
 	});
-
-const pollFor = 2 * 60 * 1000;
-// When this tab first saw each link `pending`. A Retry makes it pending again: a new entry.
-const pendingSince = new Map<string, number>();
-
-const waitingFor = (data: InfiniteData<LinksPage, string | null> | undefined) => {
-	const now = Date.now();
-	const pending = new Set<string>();
-	for (const page of data?.pages ?? [])
-		for (const link of page.links) if (link.status === "pending") pending.add(link.id);
-	for (const id of pendingSince.keys()) if (!pending.has(id)) pendingSince.delete(id);
-	let waiting = false;
-	for (const id of pending) {
-		const since = pendingSince.get(id) ?? now;
-		pendingSince.set(id, since);
-		if (now - since < pollFor) waiting = true;
-	}
-	return waiting;
-};
