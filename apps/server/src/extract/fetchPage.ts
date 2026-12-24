@@ -21,7 +21,12 @@ export type Outcome = Data.TaggedEnum<{
 export const Outcome = Data.taggedEnum<Outcome>();
 
 /** A timeout, a network error, a 408, 429 or 5xx: the queue retries the message. */
-export class Transient extends Data.TaggedError("Transient")<{ readonly reason: string }> {}
+export class Transient extends Data.TaggedError("Transient")<{ readonly reason: string }> {
+	// The queue logs only an error's message, so say why there.
+	override get message() {
+		return this.reason;
+	}
+}
 
 const failed = (status: "failed" | "blocked", failure: FetchFailure) =>
 	Outcome.Failed({ status, failure });

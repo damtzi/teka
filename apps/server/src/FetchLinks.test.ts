@@ -145,19 +145,23 @@ describe("fetchLink", () => {
 		}).pipe(Effect.provide(Test(() => html('<html><body><div id="root"></div></body></html>'))))
 	);
 
-	const transient: Array<[string, () => Response | null]> = [
-		["a 503", () => html("Down", 503)],
-		["a 429", () => html("Slow down", 429)],
-		["a dropped connection", () => null]
+	// The message is what the deployed logs show.
+	const transient: Array<[string, () => Response | null, RegExp]> = [
+		["a 503", () => html("Down", 503), /^HTTP 503$/],
+		["a 429", () => html("Slow down", 429), /^HTTP 429$/],
+		["a dropped connection", () => null, /./]
 	];
-	it.effect.each(transient)("fails with Transient on %s, leaving the link pending", ([, answer]) =>
-		Effect.gen(function* () {
-			yield* insertPending;
-			const error = yield* Effect.flip(fetchLink(id));
-			assert.isTrue(Predicate.isTagged(error, "Transient"));
-			assert.strictEqual((yield* row).status, "pending");
-			assert.deepStrictEqual(pushes(), []);
-		}).pipe(Effect.provide(Test(answer)))
+	it.effect.each(transient)(
+		"fails with Transient on %s, leaving the link pending",
+		([, answer, message]) =>
+			Effect.gen(function* () {
+				yield* insertPending;
+				const error = yield* Effect.flip(fetchLink(id));
+				assert.isTrue(Predicate.isTagged(error, "Transient"));
+				assert.match(error.message, message);
+				assert.strictEqual((yield* row).status, "pending");
+				assert.deepStrictEqual(pushes(), []);
+			}).pipe(Effect.provide(Test(answer)))
 	);
 
 	it.effect("pushes nothing for a link deleted while it was fetched", () =>
