@@ -39,7 +39,7 @@ Stage 3a of the redesign plan: saving a link now queues it, a queue consumer fet
 
 - Free plan: long articles will exceed 10 ms of CPU once deployed. Watch the consumer's errors after the first deploy, and decide on the $5 plan then.
 - An honest `TekaBot` user agent is blocked by some sites (nytimes.com, medium.com). Worth a browser-like user agent, or Cloudflare Browser Rendering for blocked sites?
-- `failed` after retries means the site was down for about 10 minutes. Should Teka retry such links once more later (a daily cron) instead of waiting for you?
+- `failed` after retries means the site was down for about 100 seconds (measured once deployed). Should Teka retry such links once more later (a daily cron) instead of waiting for you?
 - PDFs are `blocked` ("Not a web page"). A `pdf` kind could extract text (Workers AI `toMarkdown` does PDFs for free).
 - Should an article's images be copied (R2), or is linking to the original site enough? Today they load from the site, which tells it you're reading.
 - Titles: your title wins over the article's, and links saved without one show the article's. Should the list ever show both?

@@ -70,7 +70,8 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
 		const Consumer = Layer.mergeAll(Sql, Store, Live, FetchHttpClient.layer);
 
 		// One link per invocation, so each gets the whole CPU budget and its own retries. A
-		// `Transient` failure retries the message: 30 seconds, then longer, then the dead letters.
+		// `Transient` failure, or running out of CPU, retries the message: three times, 30 seconds
+		// apart, then the dead letters.
 		yield* Cloudflare.Queues.consumeQueueMessages(
 			fetchLinks,
 			{

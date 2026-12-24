@@ -31,7 +31,7 @@ Options considered for when the socket is down: a slow poll while disconnected a
 ## Consequences
 
 - Each fetched, saved or retried link costs one Durable Object request, and each connect one more. Roughly 3,000 fetches a day (the Queues limit in ADR 8) stays far under 100,000. Nothing here needs the $5 plan.
-- A redeploy restarts busy objects and closes their sockets (code 1006); clients reconnect and catch up.
+- A redeploy may restart objects and close their sockets (code 1006); clients reconnect and catch up. On the first deploy (2026-12-24) an idle tab's hibernating socket stayed open through two redeploys, so a tab can also stay connected across versions.
 - A browser or proxy that blocks WebSockets gets no live updates, only refetch on focus.
 - Any new change to a link (stage 4's favorites and archive, notes later) should notify too, or other tabs only see it on focus.
 - The Vite dev proxy forwards WebSockets (`ws: true`) to the local Worker.

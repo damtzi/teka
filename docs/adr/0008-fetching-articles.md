@@ -47,3 +47,11 @@ Settled with the owner before building stage 3a:
 - Adding a column to `links` needs a value for existing rows. The migration backfills a status for links saved before this stage.
 - Bodies over 2 MB are not stored. If that becomes common, `LinkContentStore` moves bodies to R2 and keeps the metadata in D1.
 - Two queues (the main one and the dead-letter queue) and their consumers are new infrastructure that Alchemy deploys and runs locally.
+
+## Measured on the first deploy (2026-12-24)
+
+On the free plan, Cloudflare stopped 91 of 119 fetches (`exceededCpu`). 18 of 25 long Wikipedia pages saved together failed, and so did a 32 KB and a 750 KB blog post saved one or two at a time. Fetches that worked used from 13 ms to about 2,000 ms of CPU. Which ones fail is not predictable: Cloudflare allows some overruns, then stops invocations early for a while.
+
+A stopped fetch is retried like a `Transient` one and ends as `failed` / `unreachable` after about 100 seconds, so no link stayed `pending`. The three retries came 30 seconds apart, without growing.
+
+The owner chose to stay on the free plan for now and move to Workers Paid ($5 a month) later. A lighter extractor and a size cap were considered: neither helps sign-in, which also goes over 10 ms, and a cap would not have saved the 32 KB page. After upgrading, deploy again: a Worker version keeps the CPU limit of the plan it was uploaded under.
