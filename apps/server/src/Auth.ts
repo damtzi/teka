@@ -1,4 +1,4 @@
-import { BetterAuth } from "@alchemy.run/better-auth";
+import { BetterAuth, type BetterAuthProps } from "@alchemy.run/better-auth";
 import { CloudflareD1 } from "@alchemy.run/better-auth/CloudflareD1";
 import { Authentication, CurrentUser } from "@teka/api";
 import { UserId } from "@teka/domain";
@@ -7,10 +7,26 @@ import { Context, Effect, Layer } from "effect";
 import { HttpApiError } from "effect/http-api";
 import { Database } from "./Database.ts";
 
-const makeAuth = BetterAuth({
+export const authOptions = {
 	basePath: "/api/auth",
-	emailAndPassword: { enabled: true }
-});
+	emailAndPassword: { enabled: true },
+	// Per client address and path (ADR 0003). Counted in D1, because each Worker instance has its
+	// own memory. `window` is in seconds.
+	rateLimit: {
+		enabled: true,
+		storage: "database",
+		customRules: {
+			"/sign-in/email": { window: 60, max: 5 },
+			"/sign-up/email": { window: 60 * 60, max: 5 },
+			// Read on every page load and checks no password, so it isn't worth a database write.
+			"/get-session": false
+		}
+	},
+	// Cloudflare sets this header itself; a client can send its own `x-forwarded-for`.
+	advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } }
+} satisfies BetterAuthProps;
+
+const makeAuth = BetterAuth(authOptions);
 
 export class Auth extends Context.Service<Auth, Effect.Success<typeof makeAuth>>()(
 	"@teka/server/Auth"

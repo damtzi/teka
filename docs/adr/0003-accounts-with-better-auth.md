@@ -19,7 +19,8 @@ Teka is multi-user. Authentication uses [better-auth](https://better-auth.com), 
 ## Consequences
 
 - Sync across devices comes from the server owning the data: every device signs in to the same account.
-- Open sign-up needs abuse protection before the first public deploy, such as rate limiting stored in the database. In-memory rate limits do not hold across Worker instances.
+- Open sign-up needs abuse protection before a public deploy: better-auth's rate limiting, counted in D1 because in-memory limits do not hold across Worker instances. Per client address (`cf-connecting-ip`): 5 sign-ins a minute and 5 sign-ups an hour. Chosen for the first deploy over an email allow-list and Cloudflare Access.
+- The rate limits cover only `/api/auth`. A signed-in user can still save links without a limit, and each one makes the Worker fetch a page. Limit that before sharing the URL widely.
 - Password reset and email verification need an email service, which is not set up yet.
 - Sharing items between users is not supported and would be a separate feature.
 - Session cookies work without CORS because the SPA and API share one origin (ADR 2).
