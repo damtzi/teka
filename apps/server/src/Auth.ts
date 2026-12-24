@@ -2,7 +2,7 @@ import { BetterAuth, type BetterAuthProps } from "@alchemy.run/better-auth";
 import { CloudflareD1 } from "@alchemy.run/better-auth/CloudflareD1";
 import { Authentication, CurrentUser } from "@teka/api";
 import { UserId } from "@teka/domain";
-import { RuntimeContext } from "alchemy";
+import { ALCHEMY_DEV, RuntimeContext } from "alchemy";
 import { Context, Effect, Layer } from "effect";
 import { HttpApiError } from "effect/http-api";
 import { Database } from "./Database.ts";
@@ -26,7 +26,17 @@ export const authOptions = {
 	advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } }
 } satisfies BetterAuthProps;
 
-const makeAuth = BetterAuth(authOptions);
+// better-auth marks cookies `Secure` (HTTPS only) by itself only when it knows the site's address,
+// which a workers.dev deploy doesn't. Local dev is plain HTTP, where Safari drops such cookies.
+export const withCookies = (dev: boolean) => ({
+	...authOptions,
+	advanced: { ...authOptions.advanced, useSecureCookies: !dev }
+});
+
+const makeAuth = Effect.gen(function* () {
+	const dev = yield* ALCHEMY_DEV.pipe(Effect.orDie);
+	return yield* BetterAuth(withCookies(dev));
+});
 
 export class Auth extends Context.Service<Auth, Effect.Success<typeof makeAuth>>()(
 	"@teka/server/Auth"
