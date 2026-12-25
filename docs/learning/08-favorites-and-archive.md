@@ -32,6 +32,46 @@ Stage 4 of the redesign plan: a link can be a favorite or archived, from its row
 
 - **Write the reason before the risky part.** When Cloudflare stops a job for using too much CPU, no code runs afterwards to say so. Each fetch first notes `too_heavy` on the link and replaces it if it gets to the end; what is left at the end is the truth. The same idea as a write-ahead log in databases.
 
+## Decisions, and why not the others
+
+ADR 10 records the first three as rules; this is the reasoning.
+
+- **Changing a link: one `PATCH /links/:id`.** Being archived is a property of a link, like its title, so changing it is an edit. A folder (stage 6) becomes one more field, not another endpoint.
+  - _Not `PUT` and `DELETE` per flag_ (`/links/:id/archive`): safe to repeat by definition, which is its real advantage, but two endpoints for every flag, and `DELETE …/archive` reads like deleting something. We get the same safety with `COALESCE`. It fits better when each flag has its own rules or permissions.
+  - _Not actions_ (`POST /links/:id/archive`): the most explicit, and it matches `/fetch`. But `/fetch` starts work, while this only sets a value. The web code keeps the explicit names instead (`setArchived`, `setFavorite`).
+  - _The price:_ the endpoint can slowly collect unrelated fields, and an empty body needs its own rule (400).
+
+- **Lists: one endpoint per page** (`/links/favorites`, `/links/archived`). Each has a clear name and one fixed order.
+  - _Not one list with `?view=`:_ this was close. It is one endpoint, but its order would silently depend on a parameter. The main argument against separate endpoints was repetition, and that went away: they share their schemas and one query function.
+  - _The price:_ folders and tags each need their own list endpoint later.
+
+- **Address of an open link: `/links/$linkId?in=favorites`.** A link keeps one main address wherever you opened it, and stage 5's `?note=` has one route to build on.
+  - _Not `/favorites/$linkId`:_ the path would show where you are, but the same link would have several addresses, and each list would need its own reader route.
+  - _The price:_ the sidebar and the list have to read a search param.
+
+- **Dates come from the server.** One clock, so the order is always right.
+  - _Not from the client:_ a device with a wrong clock would put links in the wrong place. Sending the date only pays off for changes made offline, which Teka doesn't have.
+  - _The price:_ undoing "remove from favorites" gives a new date.
+
+- **Optimistic, by placing one link in the lists.**
+  - _Not waiting for the server:_ the simplest, but every `f` and `e` would lag by a round trip.
+  - _Not restoring a snapshot:_ less code and fine for one change at a time, but wrong when two quick changes both fail. `e` `e` is a normal way to clear a list.
+  - _The price:_ the browser has to know each list's rule and order, which the server knows too. If one changes, so must the other (`dateIn` in `place-link.ts`, `list` in `LinksD1.ts`).
+
+- **Other tabs: reuse the `LinkChanged` push.**
+  - _Not a new kind of event:_ it would spare another tab from refetching the open article's text, too little to justify one more kind.
+
+- **Archiving in Favorites keeps the link open.** Moving on makes sense when the link leaves the list you are looking at. An archived favorite stays in Favorites (ADR 7), so jumping away would be surprising.
+  - _Not always moving to the next link,_ which was the first plan: one simple rule, but wrong for this list.
+
+- **"Too heavy": a note before each try.**
+  - _Not recording only that a site was down:_ it saves one small write per fetch, but if the first try finds the site down and the later ones are stopped, it blames the site.
+  - _Not carrying the reason in the queue message:_ a retried message can't be changed, so we would have to send new ones and count the tries ourselves.
+  - _The price:_ anything else that stops a try halfway gets the same label.
+
+- **Retries stay 30 seconds apart.**
+  - _Not a growing delay:_ the usual advice, and better for a site that is down for some minutes. But the link would say "Fetching article…" for over ten minutes, and it can't help tries stopped by the CPU limit, today's main failure: no code runs to ask for a longer wait.
+
 ## What was checked
 
 - Tests: both dates and their undo, repeats, another user's link, paging with equal times, a cursor from the wrong list, the migration on an existing row, order and rollback with quick changes, pushes during a change, and the keys and Undo in the app.
