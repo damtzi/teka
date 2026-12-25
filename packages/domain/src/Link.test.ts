@@ -10,6 +10,8 @@ const encodedLink = {
 	url: "https://example.com/a",
 	title: "Example",
 	savedAt: "2026-12-05T10:00:00.000Z",
+	favoritedAt: null,
+	archivedAt: null,
 	status: "pending",
 	failure: null,
 	article: null

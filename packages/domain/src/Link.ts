@@ -60,6 +60,10 @@ export class Link extends Schema.TaggedClass<Link>()("Link", {
 	/** The title the user gave, or `null`. The article's title is in `article`. */
 	title: LinkTitle,
 	savedAt: Schema.DateTimeUtcFromString,
+	/** When the user made it a favorite, or `null`. */
+	favoritedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
+	/** When the user archived it, or `null`. Archived links leave Home, not Favorites (ADR 7). */
+	archivedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
 	status: FetchStatus,
 	failure: Schema.NullOr(FetchFailure),
 	/** Set when `status` is `ready`. */

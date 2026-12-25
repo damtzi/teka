@@ -7,7 +7,9 @@ import {
 	LinkAlreadySaved,
 	LinkId,
 	LinkNotFound,
+	type LinkChanges,
 	Links,
+	type LinkView,
 	UserId
 } from "@teka/domain";
 import { DateTime, Effect, Layer } from "effect";
@@ -17,7 +19,7 @@ import { FetchQueue } from "./FetchQueue.ts";
 import { LinkContentStore } from "./LinkContentStore.ts";
 import { LinksD1 } from "./LinksD1.ts";
 import { LiveUpdates } from "./LiveUpdates.ts";
-import { TestDatabase } from "./TestDatabase.ts";
+import { migrations, runMigration, TestDatabase } from "./TestDatabase.ts";
 
 // What `save` and `refetch` sent to the queue and pushed to the tabs, newest last.
 let sent: Array<LinkId> = [];
@@ -55,10 +57,10 @@ const save = (userId: UserId, url: string, title: string | null = null) =>
 		return yield* links.save({ userId, url: new URL(url), title });
 	});
 
-const list = (userId: UserId, cursor: string | null, limit: number) =>
+const list = (userId: UserId, cursor: string | null, limit: number, view: LinkView = "home") =>
 	Effect.gen(function* () {
 		const links = yield* Links;
-		return yield* links.list({ userId, cursor, limit });
+		return yield* links.list({ userId, view, cursor, limit });
 	});
 
 const get = (userId: UserId, id: LinkId) =>
@@ -66,6 +68,17 @@ const get = (userId: UserId, id: LinkId) =>
 		const links = yield* Links;
 		return yield* links.get({ userId, id });
 	});
+
+const update = (userId: UserId, id: LinkId, changes: LinkChanges) =>
+	Effect.gen(function* () {
+		const links = yield* Links;
+		return yield* links.update({ userId, id, changes });
+	});
+
+const idsIn = (view: LinkView) =>
+	list(alice, null, 50, view).pipe(Effect.map(({ links }) => links.map((link) => link.id)));
+
+const iso = (date: DateTime.Utc | null) => (date === null ? null : DateTime.formatIso(date));
 
 describe("LinksD1", () => {
 	it.effect("lists a saved link with the same fields", () =>
@@ -236,6 +249,109 @@ describe("LinksD1", () => {
 		}).pipe(Effect.provide(TestLinks))
 	);
 
+	it.effect("moves an archived link out of Home, and keeps it in Favorites", () =>
+		Effect.gen(function* () {
+			const a = yield* save(alice, "https://example.com/a");
+			const b = yield* save(alice, "https://example.com/b");
+			yield* update(alice, a.id, { favorited: true });
+			yield* update(alice, a.id, { archived: true });
+			assert.deepStrictEqual(yield* idsIn("home"), [b.id]);
+			assert.deepStrictEqual(yield* idsIn("favorites"), [a.id]);
+			assert.deepStrictEqual(yield* idsIn("archived"), [a.id]);
+
+			const back = yield* update(alice, a.id, { archived: false });
+			assert.isNull(back.archivedAt);
+			assert.isNotNull(back.favoritedAt);
+			assert.deepStrictEqual(yield* idsIn("home"), [b.id, a.id]);
+			assert.deepStrictEqual(yield* idsIn("archived"), []);
+		}).pipe(Effect.provide(TestLinks))
+	);
+
+	it.effect("keeps the first date when a change is repeated", () =>
+		Effect.gen(function* () {
+			yield* TestClock.setTime(Date.parse("2026-12-24T10:00:00.000Z"));
+			const { id } = yield* save(alice, "https://example.com/a");
+			yield* update(alice, id, { favorited: true });
+			yield* TestClock.adjust("1 hour");
+			const again = yield* update(alice, id, { favorited: true });
+			assert.strictEqual(iso(again.favoritedAt), "2026-12-24T10:00:00.000Z");
+
+			yield* update(alice, id, { favorited: false });
+			const later = yield* update(alice, id, { favorited: true });
+			assert.strictEqual(iso(later.favoritedAt), "2026-12-24T11:00:00.000Z");
+		}).pipe(Effect.provide(TestLinks))
+	);
+
+	it.effect("changes only the owner's link, and tells the owner's tabs", () =>
+		Effect.gen(function* () {
+			const { id } = yield* save(alice, "https://example.com/a");
+			pushed.length = 0;
+			const error = yield* Effect.flip(update(bob, id, { archived: true }));
+			assert.instanceOf(error, LinkNotFound);
+			assert.isNull((yield* get(alice, id)).archivedAt);
+			assert.deepStrictEqual(pushed, []);
+
+			yield* update(alice, id, { archived: true });
+			assert.deepStrictEqual(
+				pushed.map(([user, event]) => [user, event.id, event.status]),
+				[[alice, id, "pending"]]
+			);
+		}).pipe(Effect.provide(TestLinks))
+	);
+
+	it.effect.each(["favorites", "archived"] as const)(
+		"pages %s by when it happened, splitting equal times",
+		(view) =>
+			Effect.gen(function* () {
+				const on = view === "favorites" ? { favorited: true } : { archived: true };
+				const a = yield* save(alice, "https://example.com/a");
+				const b = yield* save(alice, "https://example.com/b");
+				const c = yield* save(alice, "https://example.com/c");
+				yield* save(alice, "https://example.com/d");
+				// c first, then a and b at the same time: the save order doesn't matter.
+				yield* update(alice, c.id, on);
+				yield* TestClock.adjust("1 second");
+				yield* update(alice, a.id, on);
+				yield* update(alice, b.id, on);
+
+				const first = yield* list(alice, null, 1, view);
+				const second = yield* list(alice, first.nextCursor, 1, view);
+				const third = yield* list(alice, second.nextCursor, 1, view);
+				assert.deepStrictEqual(
+					[first, second, third].map((page) => page.links.map((link) => link.id)),
+					[[b.id], [a.id], [c.id]]
+				);
+				assert.isNull(third.nextCursor);
+			}).pipe(Effect.provide(TestLinks))
+	);
+
+	it.effect("rejects a cursor from another list", () =>
+		Effect.gen(function* () {
+			yield* save(alice, "https://example.com/a");
+			yield* save(alice, "https://example.com/b");
+			const { nextCursor } = yield* list(alice, null, 1);
+			const error = yield* Effect.flip(list(alice, nextCursor, 1, "favorites"));
+			assert.instanceOf(error, InvalidCursor);
+		}).pipe(Effect.provide(TestLinks))
+	);
+
+	it.effect.each([
+		["home", "saved_at IS NOT NULL AND archived_at IS NULL", "saved_at"],
+		["favorites", "favorited_at IS NOT NULL", "favorited_at"],
+		["archived", "archived_at IS NOT NULL", "archived_at"]
+	] as const)("reads %s from an index, without sorting", ([, where, column]) =>
+		Effect.gen(function* () {
+			const sql = yield* SqlClient.SqlClient;
+			const plan = yield* sql.unsafe<{ detail: string }>(
+				`EXPLAIN QUERY PLAN SELECT * FROM links WHERE user_id = 'alice' AND ${where}
+				 ORDER BY ${column} DESC, id DESC LIMIT 51`
+			);
+			const detail = plan.map((step) => step.detail).join("; ");
+			assert.include(detail, `links_user_id_${column}_id`);
+			assert.notInclude(detail, "TEMP B-TREE");
+		}).pipe(Effect.provide(TestLinks))
+	);
+
 	it.effect("deletes the article when a link is deleted", () =>
 		Effect.gen(function* () {
 			const saved = yield* save(alice, "https://example.com/a");
@@ -245,5 +361,23 @@ describe("LinksD1", () => {
 			yield* sql`DELETE FROM links WHERE id = ${saved.id}`;
 			assert.isNull(yield* store.get(saved.id));
 		}).pipe(Effect.provide(TestLinks))
+	);
+});
+
+describe("0003_favorites_archive.sql", () => {
+	it.effect("keeps links saved before it, neither favorite nor archived", () =>
+		Effect.gen(function* () {
+			const sql = yield* SqlClient.SqlClient;
+			yield* sql`
+				INSERT INTO links (id, user_id, url, normalized_url, title, saved_at, status)
+				VALUES ('019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d3e', 'alice', 'https://example.com/a', 'https://example.com/a', 'A', '2026-12-01T10:00:00.000Z', 'ready')
+			`;
+			yield* runMigration(migrations.find((m) => m.name === "0003_favorites_archive.sql")!.sql);
+			const [link] = yield* sql`SELECT title, status, favorited_at, archived_at FROM links`;
+			assert.deepStrictEqual(
+				{ ...link },
+				{ title: "A", status: "ready", favorited_at: null, archived_at: null }
+			);
+		}).pipe(Effect.provide(TestDatabase("0002_link_content.sql")))
 	);
 });

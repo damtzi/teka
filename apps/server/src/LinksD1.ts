@@ -13,6 +13,7 @@ import {
 	Links,
 	LinkTitle,
 	LinkUrl,
+	LinkView,
 	normalizeUrl,
 	type UserId
 } from "@teka/domain";
@@ -29,6 +30,8 @@ const LinkRow = Schema.Struct({
 	url: LinkUrl,
 	title: LinkTitle,
 	saved_at: Schema.DateTimeUtcFromString,
+	favorited_at: Schema.NullOr(Schema.DateTimeUtcFromString),
+	archived_at: Schema.NullOr(Schema.DateTimeUtcFromString),
 	status: FetchStatus,
 	failure: Schema.NullOr(FetchFailure),
 	// From `link_content`, NULL until an article is stored.
@@ -47,6 +50,8 @@ const toLink = (row: typeof LinkRow.Type) =>
 		url: row.url,
 		title: row.title,
 		savedAt: row.saved_at,
+		favoritedAt: row.favorited_at,
+		archivedAt: row.archived_at,
 		status: row.status,
 		failure: row.failure,
 		article:
@@ -65,10 +70,21 @@ const toLink = (row: typeof LinkRow.Type) =>
 
 const decodeRows = Schema.decodeUnknownEffect(Schema.Array(LinkRow));
 
-// The position of the last link on a page, as base64url JSON so clients treat it as opaque.
+// The column each list sorts by, newest first.
+const sortColumn = {
+	home: "saved_at",
+	favorites: "favorited_at",
+	archived: "archived_at"
+} as const satisfies Record<LinkView, string>;
+
+// The position of the last link on a page: its date in that list's order, and its id. As base64url
+// JSON so clients treat it as opaque. It names its list, because a date from one order means nothing
+// in another.
 const Cursor = Schema.StringFromBase64Url.pipe(
 	Schema.decodeTo(
-		Schema.fromJsonString(Schema.Struct({ savedAt: Schema.DateTimeUtcFromString, id: LinkId }))
+		Schema.fromJsonString(
+			Schema.Struct({ view: LinkView, at: Schema.DateTimeUtcFromString, id: LinkId })
+		)
 	)
 );
 
@@ -87,7 +103,8 @@ export const LinksD1 = Layer.effect(
 
 		// The list's columns: never the body (ADR 8).
 		const select = sql`
-			SELECT l.id, l.url, l.title, l.saved_at, l.status, l.failure,
+			SELECT l.id, l.url, l.title, l.saved_at, l.favorited_at, l.archived_at, l.status,
+				l.failure,
 				c.kind AS content_kind, c.title AS content_title, c.author, c.site_name, c.published_at,
 				c.excerpt, c.reading_minutes
 			FROM links l LEFT JOIN link_content c ON c.link_id = l.id
@@ -126,6 +143,8 @@ export const LinksD1 = Layer.effect(
 					url,
 					title,
 					savedAt,
+					favoritedAt: null,
+					archivedAt: null,
 					status: "pending",
 					failure: null,
 					article: null
@@ -135,28 +154,33 @@ export const LinksD1 = Layer.effect(
 		);
 
 		const list = Effect.fn("Links.list")(
-			function* ({ userId, cursor, limit }: Parameters<Links["Service"]["list"]>[0]) {
+			function* ({ userId, view, cursor, limit }: Parameters<Links["Service"]["list"]>[0]) {
 				const after =
 					cursor === null
 						? null
 						: yield* decodeCursor(cursor).pipe(Effect.mapError(() => new InvalidCursor()));
+				if (after !== null && after.view !== view) return yield* new InvalidCursor();
+				const column = sortColumn[view];
+				const sort = sql`l.${sql(column)}`;
 
 				// One extra row tells us whether there is a next page.
 				const rows = yield* sql`
 					${select}
 					WHERE l.user_id = ${userId}
-					${after === null ? sql`` : sql`AND (l.saved_at, l.id) < (${DateTime.formatIso(after.savedAt)}, ${after.id})`}
-					ORDER BY l.saved_at DESC, l.id DESC
+						AND ${view === "home" ? sql`l.archived_at IS NULL` : sql`${sort} IS NOT NULL`}
+					${after === null ? sql`` : sql`AND (${sort}, l.id) < (${DateTime.formatIso(after.at)}, ${after.id})`}
+					ORDER BY ${sort} DESC, l.id DESC
 					LIMIT ${limit + 1}
 				`.pipe(Effect.flatMap(decodeRows));
 
 				const page = rows.slice(0, limit);
 				const last = page.at(-1);
+				const at = last?.[column] ?? null;
 				return {
 					links: page.map(toLink),
 					nextCursor:
-						rows.length > limit && last !== undefined
-							? encodeCursor({ savedAt: last.saved_at, id: last.id })
+						rows.length > limit && last !== undefined && at !== null
+							? encodeCursor({ view, at, id: last.id })
 							: null
 				};
 			},
@@ -167,6 +191,32 @@ export const LinksD1 = Layer.effect(
 			function* ({ userId, id }: Parameters<Links["Service"]["get"]>[0]) {
 				const row = yield* find(userId, id);
 				if (row === undefined) return yield* new LinkNotFound();
+				return toLink(row);
+			},
+			Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die })
+		);
+
+		const update = Effect.fn("Links.update")(
+			function* ({ userId, id, changes }: Parameters<Links["Service"]["update"]>[0]) {
+				const now = DateTime.formatIso(yield* DateTime.now);
+				// Left out: as it was. `true` twice keeps the first date, so a repeated request changes
+				// nothing.
+				const next = (column: "favorited_at" | "archived_at", on: boolean | undefined) =>
+					on === undefined
+						? sql`${sql(column)}`
+						: on
+							? sql`COALESCE(${sql(column)}, ${now})`
+							: sql`NULL`;
+				const updated = yield* sql`
+					UPDATE links SET
+						favorited_at = ${next("favorited_at", changes.favorited)},
+						archived_at = ${next("archived_at", changes.archived)}
+					WHERE id = ${id} AND user_id = ${userId}
+					RETURNING id
+				`;
+				const row = updated.length === 0 ? undefined : yield* find(userId, id);
+				if (row === undefined) return yield* new LinkNotFound();
+				yield* live.notify(userId, new LinkChanged({ id, status: row.status }));
 				return toLink(row);
 			},
 			Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die })
@@ -203,6 +253,6 @@ export const LinksD1 = Layer.effect(
 			Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die })
 		);
 
-		return Links.of({ save, list, get, content, refetch });
+		return Links.of({ save, list, get, update, content, refetch });
 	})
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto));

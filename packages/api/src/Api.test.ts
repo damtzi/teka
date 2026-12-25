@@ -20,7 +20,13 @@ const linkId = "019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d3e";
 // A link whose article isn't fetched yet: `content` answers 409, `refetch` too.
 const pendingId = "019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d3f";
 
-const pending = { status: "pending", failure: null, article: null } as const;
+const pending = {
+	favoritedAt: null,
+	archivedAt: null,
+	status: "pending",
+	failure: null,
+	article: null
+} as const;
 
 const LinksHandlers = HttpApiBuilder.group(Api, "links", (handlers) =>
 	handlers.handleAll({
@@ -40,6 +46,21 @@ const LinksHandlers = HttpApiBuilder.group(Api, "links", (handlers) =>
 			query.cursor === "bad"
 				? Effect.fail(new InvalidCursor())
 				: Effect.succeed({ links: [], nextCursor: null }),
+		favorites: () => Effect.succeed({ links: [], nextCursor: "favorites" }),
+		archived: () => Effect.succeed({ links: [], nextCursor: "archived" }),
+		update: ({ params, payload }) =>
+			params.id === linkId
+				? Effect.succeed(
+						new Link({
+							id: params.id,
+							url: new URL("https://example.com/a"),
+							title: "A",
+							savedAt: DateTime.makeUnsafe("2026-12-07T10:00:00.000Z"),
+							...pending,
+							archivedAt: payload.archived ? DateTime.makeUnsafe("2026-12-08T10:00:00.000Z") : null
+						})
+					)
+				: Effect.fail(new LinkNotFound()),
 		get: ({ params }) =>
 			params.id === linkId
 				? Effect.succeed(
@@ -192,6 +213,38 @@ describe("GET /api/links/:id", () => {
 
 	it("returns 401 without a session", async () => {
 		const response = await request("GET", `/api/links/${linkId}`, undefined, false);
+		assert.strictEqual(response.status, 401);
+	});
+});
+
+describe("GET /api/links/favorites and /archived", () => {
+	it.each(["favorites", "archived"])("reaches %s, not GET /links/:id", async (view) => {
+		const response = await request("GET", `/api/links/${view}`);
+		assert.strictEqual(response.status, 200);
+		assert.deepStrictEqual(await response.json(), { links: [], nextCursor: view });
+	});
+});
+
+describe("PATCH /api/links/:id", () => {
+	it("returns 200 with the changed link", async () => {
+		const response = await request("PATCH", `/api/links/${linkId}`, { archived: true });
+		assert.strictEqual(response.status, 200);
+		assert.strictEqual((await response.json()).archivedAt, "2026-12-08T10:00:00.000Z");
+	});
+
+	it.each([{}, { archived: "yes" }])("returns a 400 problem for %j", async (body) => {
+		const response = await request("PATCH", `/api/links/${linkId}`, body);
+		assert.strictEqual(response.status, 400);
+		assert.strictEqual(response.headers.get("content-type"), "application/problem+json");
+	});
+
+	it("returns 404 LinkNotFound for a link that is missing or not the user's", async () => {
+		const response = await request("PATCH", `/api/links/${pendingId}`, { favorited: true });
+		assert.strictEqual(response.status, 404);
+	});
+
+	it("returns 401 without a session", async () => {
+		const response = await request("PATCH", `/api/links/${linkId}`, { archived: true }, false);
 		assert.strictEqual(response.status, 401);
 	});
 });
