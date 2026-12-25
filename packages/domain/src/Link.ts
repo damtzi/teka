@@ -69,7 +69,9 @@ export class Link extends Schema.TaggedClass<Link>()("Link", {
 	status: FetchStatus,
 	failure: Schema.NullOr(FetchFailure),
 	/** Set when `status` is `ready`. */
-	article: Schema.NullOr(ArticleSummary)
+	article: Schema.NullOr(ArticleSummary),
+	/** How many notes the user wrote on it. */
+	noteCount: Schema.Int
 }) {}
 
 // A link's cleaned article: sanitized HTML (ADR 8).

@@ -53,7 +53,8 @@ describe("saveLink", () => {
 					archivedAt: null,
 					status: "pending",
 					failure: null,
-					article: null
+					article: null,
+					noteCount: 0
 				})
 			);
 			assert.strictEqual(error, undefined);

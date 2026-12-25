@@ -14,6 +14,7 @@ import { LinksD1 } from "./LinksD1.ts";
 import { connectLive } from "./LiveSocket.ts";
 import { LiveUpdates } from "./LiveUpdates.ts";
 import { LiveUpdatesObject, LiveUpdatesObjectLive } from "./LiveUpdatesObject.ts";
+import { NotesD1 } from "./NotesD1.ts";
 import { FetchLinksDeadLetters, FetchLinksQueue } from "./Queues.ts";
 
 export default class Worker extends Cloudflare.Worker<Worker>()(
@@ -62,7 +63,9 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
 		// Built once when the Worker starts; each request then runs through it.
 		const api = yield* HttpRouter.toHttpEffect(
 			ApiLive.pipe(
-				Layer.provide(LinksD1.pipe(Layer.provide([Sql, Store, Queue, Live]))),
+				Layer.provide(
+					Layer.mergeAll(LinksD1, NotesD1).pipe(Layer.provide([Sql, Store, Queue, Live]))
+				),
 				Layer.provide(Layer.succeed(Auth, auth))
 			)
 		);

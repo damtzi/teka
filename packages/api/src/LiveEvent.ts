@@ -11,7 +11,12 @@ export class LinkChanged extends Schema.TaggedClass<LinkChanged>()("LinkChanged"
 	status: FetchStatus
 }) {}
 
-export const LiveEvent = Schema.Union([LinkChanged]);
+/** A note on this link was added, edited or deleted (ADR 11). */
+export class NoteChanged extends Schema.TaggedClass<NoteChanged>()("NoteChanged", {
+	linkId: LinkId
+}) {}
+
+export const LiveEvent = Schema.Union([LinkChanged, NoteChanged]);
 export type LiveEvent = typeof LiveEvent.Type;
 
 /** A message on the socket: JSON text. */

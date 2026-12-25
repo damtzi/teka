@@ -11,6 +11,12 @@ import {
 	LinkAlreadySaved,
 	LinkId,
 	LinkNotFound,
+	Note,
+	NoteId,
+	NoteIdTaken,
+	NoteLink,
+	noteMaxLength,
+	NoteNotFound,
 	UserId
 } from "@teka/domain";
 import { Api } from "./Api.ts";
@@ -25,7 +31,8 @@ const pending = {
 	archivedAt: null,
 	status: "pending",
 	failure: null,
-	article: null
+	article: null,
+	noteCount: 0
 } as const;
 
 const LinksHandlers = HttpApiBuilder.group(Api, "links", (handlers) =>
@@ -94,6 +101,42 @@ const LinksHandlers = HttpApiBuilder.group(Api, "links", (handlers) =>
 	})
 );
 
+const noteId = "019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d40";
+const takenId = "019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d41";
+const note = (id: NoteId, text: string) =>
+	new Note({
+		id,
+		link: new NoteLink({
+			id: LinkId.make(linkId),
+			url: new URL("https://example.com/a"),
+			title: "A"
+		}),
+		text,
+		createdAt: DateTime.makeUnsafe("2026-12-07T10:00:00.000Z"),
+		editedAt: null
+	});
+
+const NotesHandlers = HttpApiBuilder.group(Api, "notes", (handlers) =>
+	handlers.handleAll({
+		// Answers with the link it was asked for, as the cursor.
+		list: ({ query }) =>
+			query.cursor === "bad"
+				? Effect.fail(new InvalidCursor())
+				: Effect.succeed({ notes: [], nextCursor: query.link ?? null }),
+		add: ({ payload }) =>
+			payload.id === takenId
+				? Effect.fail(new NoteIdTaken())
+				: payload.linkId === linkId
+					? Effect.succeed(note(payload.id, payload.text))
+					: Effect.fail(new LinkNotFound()),
+		edit: ({ params, payload }) =>
+			params.id === noteId
+				? Effect.succeed(note(params.id, payload.text))
+				: Effect.fail(new NoteNotFound()),
+		remove: () => Effect.void
+	})
+);
+
 // Stand-in for the better-auth middleware: a request is signed in when it has a cookie.
 const AuthenticationTest = Layer.succeed(Authentication, (httpEffect) =>
 	Effect.gen(function* () {
@@ -108,7 +151,7 @@ const AuthenticationTest = Layer.succeed(Authentication, (httpEffect) =>
 const { handler, dispose } = HttpRouter.toWebHandler(
 	HttpApiBuilder.layer(Api).pipe(
 		Layer.provide(
-			LinksHandlers.pipe(
+			Layer.mergeAll(LinksHandlers, NotesHandlers).pipe(
 				Layer.provideMerge([AuthenticationTest, HttpApiMiddleware.layerProblemDetails()])
 			)
 		),
@@ -274,5 +317,68 @@ describe("POST /api/links/:id/fetch", () => {
 		const response = await request("POST", `/api/links/${pendingId}/fetch`);
 		assert.strictEqual(response.status, 409);
 		assert.deepStrictEqual(await response.json(), { _tag: "AlreadyFetching" });
+	});
+});
+
+describe("/api/notes", () => {
+	it("lists all notes, or one link's", async () => {
+		const all = await request("GET", "/api/notes");
+		assert.deepStrictEqual(await all.json(), { notes: [], nextCursor: null });
+		const ofLink = await request("GET", `/api/notes?link=${linkId}`);
+		assert.deepStrictEqual(await ofLink.json(), { notes: [], nextCursor: linkId });
+	});
+
+	it("returns 201 with the note, its text trimmed", async () => {
+		const response = await request("POST", "/api/notes", { id: noteId, linkId, text: " Hi\n " });
+		assert.strictEqual(response.status, 201);
+		assert.deepStrictEqual(await response.json(), {
+			_tag: "Note",
+			id: noteId,
+			link: { id: linkId, url: "https://example.com/a", title: "A" },
+			text: "Hi",
+			createdAt: "2026-12-07T10:00:00.000Z",
+			editedAt: null
+		});
+	});
+
+	it.each(["", "  \n ", "a".repeat(noteMaxLength + 1)])(
+		"returns a 400 problem for an empty or too long text",
+		async (text) => {
+			for (const response of [
+				await request("POST", "/api/notes", { id: noteId, linkId, text }),
+				await request("PATCH", `/api/notes/${noteId}`, { text })
+			]) {
+				assert.strictEqual(response.status, 400);
+				assert.strictEqual(response.headers.get("content-type"), "application/problem+json");
+			}
+		}
+	);
+
+	it("returns 404 for a missing link, and 409 for an id that is taken", async () => {
+		const missing = await request("POST", "/api/notes", {
+			id: noteId,
+			linkId: pendingId,
+			text: "Hi"
+		});
+		assert.strictEqual(missing.status, 404);
+		const taken = await request("POST", "/api/notes", { id: takenId, linkId, text: "Hi" });
+		assert.strictEqual(taken.status, 409);
+	});
+
+	it("edits a note, and returns 404 for a missing one", async () => {
+		const response = await request("PATCH", `/api/notes/${noteId}`, { text: "New" });
+		assert.strictEqual((await response.json()).text, "New");
+		const missing = await request("PATCH", `/api/notes/${takenId}`, { text: "New" });
+		assert.strictEqual(missing.status, 404);
+	});
+
+	it("returns 204 for a delete", async () => {
+		const response = await request("DELETE", `/api/notes/${noteId}`);
+		assert.strictEqual(response.status, 204);
+	});
+
+	it("returns 401 without a session", async () => {
+		const response = await request("GET", "/api/notes", undefined, false);
+		assert.strictEqual(response.status, 401);
 	});
 });

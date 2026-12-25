@@ -23,6 +23,7 @@ const link = (n: number, dates: Partial<Pick<Link, "favoritedAt" | "archivedAt">
 		status: "pending",
 		failure: null,
 		article: null,
+		noteCount: 0,
 		...dates
 	});
 

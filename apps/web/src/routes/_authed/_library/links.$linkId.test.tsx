@@ -26,7 +26,8 @@ const links = [
 			publishedAt: "2019-04-01",
 			excerpt: "You own your data, in spite of the cloud.",
 			readingMinutes: 32
-		}
+		},
+		noteCount: 0
 	},
 	{
 		_tag: "Link",
@@ -38,7 +39,8 @@ const links = [
 		archivedAt: null,
 		status: "blocked",
 		failure: "refused",
-		article: null
+		article: null,
+		noteCount: 0
 	}
 ];
 

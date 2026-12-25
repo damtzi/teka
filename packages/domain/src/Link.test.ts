@@ -14,7 +14,8 @@ const encodedLink = {
 	archivedAt: null,
 	status: "pending",
 	failure: null,
-	article: null
+	article: null,
+	noteCount: 0
 };
 
 const decodeTitle = (title: string) => decodeLink({ ...encodedLink, title }).title;

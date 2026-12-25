@@ -41,7 +41,8 @@ const LinkRow = Schema.Struct({
 	site_name: Schema.NullOr(Schema.String),
 	published_at: Schema.NullOr(Schema.String),
 	excerpt: Schema.NullOr(Schema.String),
-	reading_minutes: Schema.NullOr(Schema.Int)
+	reading_minutes: Schema.NullOr(Schema.Int),
+	note_count: Schema.Int
 });
 
 const toLink = (row: typeof LinkRow.Type) =>
@@ -66,7 +67,8 @@ const toLink = (row: typeof LinkRow.Type) =>
 						publishedAt: row.published_at,
 						excerpt: row.excerpt,
 						readingMinutes: row.reading_minutes ?? 1
-					})
+					}),
+		noteCount: row.note_count
 	});
 
 const decodeRows = Schema.decodeUnknownEffect(Schema.Array(LinkRow));
@@ -102,12 +104,14 @@ export const LinksD1 = Layer.effect(
 		// Other tabs of the user see a save or a Retry at once (ADR 9); this tab refetches itself.
 		const live = yield* LiveUpdates;
 
-		// The list's columns: never the body (ADR 8).
+		// The list's columns: never the body (ADR 8). The notes are counted only for the rows returned; a
+		// join with GROUP BY would go through every link first (ADR 11).
 		const select = sql`
 			SELECT l.id, l.url, l.title, l.saved_at, l.favorited_at, l.archived_at, l.status,
 				l.failure,
 				c.kind AS content_kind, c.title AS content_title, c.author, c.site_name, c.published_at,
-				c.excerpt, c.reading_minutes
+				c.excerpt, c.reading_minutes,
+				(SELECT COUNT(*) FROM notes n WHERE n.link_id = l.id) AS note_count
 			FROM links l LEFT JOIN link_content c ON c.link_id = l.id
 		`;
 
@@ -148,7 +152,8 @@ export const LinksD1 = Layer.effect(
 					archivedAt: null,
 					status: "pending",
 					failure: null,
-					article: null
+					article: null,
+					noteCount: 0
 				});
 			},
 			Effect.catchTag("SqlError", Effect.die)

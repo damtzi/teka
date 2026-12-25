@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { LiveEvent } from "@teka/api";
+import { LinkChanged, type LiveEvent } from "@teka/api";
 import {
 	AlreadyFetching,
 	ContentNotReady,
@@ -24,6 +24,11 @@ import { migrations, runMigration, TestDatabase } from "./TestDatabase.ts";
 // What `save` and `refetch` sent to the queue and pushed to the tabs, newest last.
 let sent: Array<LinkId> = [];
 let pushed: Array<readonly [UserId, LiveEvent]> = [];
+
+const pushes = (): ReadonlyArray<ReadonlyArray<unknown>> =>
+	pushed.map(([user, event]) =>
+		event instanceof LinkChanged ? [user, event.id, event.status] : [user, event]
+	);
 
 const TestLinks = Layer.unwrap(
 	Effect.sync(() => {
@@ -184,10 +189,7 @@ describe("LinksD1", () => {
 			assert.strictEqual(saved.status, "pending");
 			assert.isNull(saved.article);
 			assert.deepStrictEqual(sent, [saved.id]);
-			assert.deepStrictEqual(
-				pushed.map(([user, event]) => [user, event.id, event.status]),
-				[[alice, saved.id, "pending"]]
-			);
+			assert.deepStrictEqual(pushes(), [[alice, saved.id, "pending"]]);
 			assert.strictEqual((yield* get(alice, saved.id)).status, "pending");
 		}).pipe(Effect.provide(TestLinks))
 	);
@@ -233,13 +235,10 @@ describe("LinksD1", () => {
 			assert.strictEqual(again.status, "pending");
 			assert.isNull(again.failure);
 			assert.deepStrictEqual(sent, [saved.id, saved.id]);
-			assert.deepStrictEqual(
-				pushed.map(([user, event]) => [user, event.status]),
-				[
-					[alice, "pending"],
-					[alice, "pending"]
-				]
-			);
+			assert.deepStrictEqual(pushes(), [
+				[alice, saved.id, "pending"],
+				[alice, saved.id, "pending"]
+			]);
 
 			// A second click while it is pending queues nothing.
 			const twice = yield* Effect.flip(links.refetch({ userId: alice, id: saved.id }));
@@ -292,10 +291,7 @@ describe("LinksD1", () => {
 			assert.deepStrictEqual(pushed, []);
 
 			yield* update(alice, id, { archived: true });
-			assert.deepStrictEqual(
-				pushed.map(([user, event]) => [user, event.id, event.status]),
-				[[alice, id, "pending"]]
-			);
+			assert.deepStrictEqual(pushes(), [[alice, id, "pending"]]);
 		}).pipe(Effect.provide(TestLinks))
 	);
 

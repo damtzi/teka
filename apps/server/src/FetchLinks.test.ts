@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { LiveEvent } from "@teka/api";
+import { LinkChanged, type LiveEvent } from "@teka/api";
 import { LinkId, type UserId } from "@teka/domain";
 import { Deferred, Effect, Fiber, Layer, Predicate } from "effect";
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
@@ -51,7 +51,10 @@ const Test = (answer: () => Response | null) =>
 		Layer.suspend(() => LiveUpdates.layerTest((pushed = [])))
 	).pipe(Layer.provideMerge(TestDatabase()));
 
-const pushes = () => pushed.map(([user, event]) => [user, event.id, event.status]);
+const pushes = (): ReadonlyArray<ReadonlyArray<unknown>> =>
+	pushed.map(([user, event]) =>
+		event instanceof LinkChanged ? [user, event.id, event.status] : [user, event]
+	);
 
 const insertPending = Effect.gen(function* () {
 	const sql = yield* SqlClient.SqlClient;
