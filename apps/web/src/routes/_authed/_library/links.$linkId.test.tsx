@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
+import { LinkId, NoteId } from "@teka/domain";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, assert, beforeEach, it, vi } from "vitest";
@@ -51,6 +52,48 @@ const content = {
 };
 
 let requests: Array<string> = [];
+// The user's notes, newest first, as the fake Worker keeps them.
+interface StoredNote {
+	id: string;
+	linkId: string;
+	text: string;
+	createdAt: string;
+	editedAt: string | null;
+}
+let notes: Array<StoredNote> = [];
+const noteOf = ({ linkId, ...note }: StoredNote) => {
+	const link = links.find((candidate) => candidate.id === linkId)!;
+	return { _tag: "Note", ...note, link: { id: linkId, url: link.url, title: link.title } };
+};
+const notesApi = async (method: string, url: URL, body: () => Promise<Partial<StoredNote>>) => {
+	const id = url.pathname.split("/")[3];
+	if (method === "GET") {
+		const link = url.searchParams.get("link");
+		const listed = notes.filter((note) => link === null || note.linkId === link);
+		return Response.json({ notes: listed.map(noteOf), nextCursor: null });
+	}
+	if (method === "DELETE") {
+		notes = notes.filter((note) => note.id !== id);
+		return new Response(null, { status: 204 });
+	}
+	const { restore, ...sent } = (await body()) as Partial<StoredNote> & {
+		restore?: Pick<StoredNote, "createdAt" | "editedAt">;
+	};
+	const existing = notes.find((note) => note.id === (id ?? sent.id));
+	const saved = {
+		createdAt: "2026-12-24T12:00:00.000Z",
+		editedAt: null,
+		...existing,
+		...(method === "PATCH" && { editedAt: "2026-12-24T13:00:00.000Z" }),
+		...restore,
+		...sent
+	} as StoredNote;
+	notes = [saved, ...notes.filter((note) => note.id !== saved.id)].toSorted((a, b) =>
+		b.createdAt.localeCompare(a.createdAt)
+	);
+	return Response.json(noteOf(saved), { status: method === "POST" ? 201 : 200 });
+};
+
 // What the user changed on a link (PATCH), kept by the fake Worker. `down` makes a change fail.
 let changed: Record<string, { favoritedAt?: string | null; archivedAt?: string | null }> = {};
 let down = false;
@@ -60,6 +103,7 @@ const stored = () => links.map((link) => ({ ...link, ...changed[link.id] }));
 beforeEach(() => {
 	requests = [];
 	changed = {};
+	notes = [];
 	down = false;
 	// jsdom doesn't scroll.
 	Element.prototype.scrollIntoView = () => {};
@@ -82,6 +126,10 @@ beforeEach(() => {
 		}
 		if (url.pathname === "/api/auth/get-session") {
 			return Response.json({ user: { id: "user-1", email: "ada@example.com", name: "Ada" } });
+		}
+		if (down && url.pathname.startsWith("/api/notes")) return new Response("Down", { status: 503 });
+		if (url.pathname.startsWith("/api/notes")) {
+			return notesApi(method, url, () => new Request(input, init).json());
 		}
 		if (down && url.pathname.startsWith("/api/links")) return new Response("Down", { status: 503 });
 		const view = url.pathname.match(/^\/api\/links(\/favorites|\/archived)?$/);
@@ -270,4 +318,135 @@ it("keeps the list a link was opened from in the address", async () => {
 
 	await press("Escape");
 	await vi.waitFor(() => assert.strictEqual(router.state.location.pathname, "/favorites"));
+});
+
+// Notes. The window is phone-sized, so they are in the sheet.
+
+const written = (n: number, linkId: string, text: string): StoredNote => ({
+	id: `019aef3c-7a10-7c3e-9d2b-4f6a8b1c2e0${n}`,
+	linkId,
+	text,
+	createdAt: `2026-12-2${n}T10:00:00.000Z`,
+	editedAt: null
+});
+const openNotes = async (path: string) => {
+	const router = await open(path);
+	fireEvent.click(await screen.findByRole("button", { name: "Notes and details" }));
+	return { router, field: (await screen.findByLabelText("New note")) as HTMLTextAreaElement };
+};
+const type = (field: HTMLElement, value: string) =>
+	act(async () => void fireEvent.change(field, { target: { value } }));
+const key = (field: HTMLElement, name: string, more = {}) =>
+	act(async () => void fireEvent.keyDown(field, { key: name, ...more }));
+const menu = async (item: string, at = 0) => {
+	fireEvent.click(screen.getAllByRole("button", { name: "More for this note" })[at]!);
+	fireEvent.click(await screen.findByRole("menuitem", { name: item }));
+};
+
+it("adds a note with ⌘Enter, and cancels with Esc without closing the sheet", async () => {
+	const { field } = await openNotes(`/links/${links[0]!.id}`);
+	act(() => field.focus());
+	await type(field, "Never mind");
+	await key(field, "Escape");
+	assert.strictEqual(field.value, "");
+	assert.isNotNull(screen.queryByRole("dialog", { name: "Notes" }));
+
+	act(() => field.focus());
+	await type(field, "Read it again");
+	await key(field, "Enter", { metaKey: true });
+	await screen.findByText("Read it again");
+	assert.deepStrictEqual(
+		notes.map((note) => [note.linkId, note.text]),
+		[[links[0]!.id, "Read it again"]]
+	);
+	assert.strictEqual(field.value, "");
+});
+
+it("keeps the text when saving fails, also on another link, and saves it once", async () => {
+	const { router, field } = await openNotes(`/links/${links[0]!.id}`);
+	act(() => field.focus());
+	await type(field, "Precious");
+	down = true;
+	await key(field, "Enter", { metaKey: true });
+	await screen.findByText("Couldn’t save the note. Try again.");
+	down = false;
+
+	const visit = (id: string) =>
+		act(() => router.navigate({ to: "/links/$linkId", params: { linkId: LinkId.make(id) } }));
+	await visit(links[1]!.id);
+	await vi.waitFor(() =>
+		assert.strictEqual((screen.getByLabelText("New note") as HTMLTextAreaElement).value, "")
+	);
+	await visit(links[0]!.id);
+	await vi.waitFor(() =>
+		assert.strictEqual((screen.getByLabelText("New note") as HTMLTextAreaElement).value, "Precious")
+	);
+	fireEvent.click(screen.getByRole("button", { name: "Save" }));
+	await vi.waitFor(() => assert.strictEqual(notes.length, 1));
+});
+
+it("edits a note in place", async () => {
+	notes = [written(1, links[0]!.id, "Old")];
+	await openNotes(`/links/${links[0]!.id}`);
+	await screen.findByText("Old");
+	await menu("Edit");
+	const field = await screen.findByLabelText("Edit note");
+	await type(field, "New");
+	await key(field, "Enter", { ctrlKey: true });
+	await screen.findByText("New");
+	await screen.findByText(/· Edited$/);
+	assert.strictEqual(notes[0]!.text, "New");
+});
+
+it("deletes a note and undoes it with its date, or puts it back when that fails", async () => {
+	const note = written(1, links[0]!.id, "Keep me");
+	notes = [note];
+	await openNotes(`/links/${links[0]!.id}`);
+	await screen.findByText("Keep me");
+	await menu("Delete");
+	await vi.waitFor(() => assert.strictEqual(notes.length, 0));
+	assert.isNull(screen.queryByText("Keep me"));
+	fireEvent.click(await screen.findByRole("button", { name: "Undo", hidden: true }));
+	await screen.findByText("Keep me");
+	await vi.waitFor(() => assert.deepStrictEqual(notes, [note]));
+
+	down = true;
+	await menu("Delete");
+	await screen.findByText("Couldn’t delete the note. Try again.");
+	assert.isNotNull(screen.queryByText("Keep me"));
+});
+
+it("opens a note from the Notes page, highlighted, and moves from note to note", async () => {
+	notes = [
+		written(3, links[0]!.id, "Third"),
+		written(2, links[0]!.id, "Second"),
+		written(1, links[1]!.id, "First")
+	];
+	const router = await open("/notes");
+	await screen.findByRole("heading", { name: "Notes" });
+	fireEvent.click(await screen.findByRole("link", { name: /Third/ }));
+	const sheet = await screen.findByRole("dialog", { name: "Notes" });
+	assert.deepStrictEqual(router.state.location.search, {
+		in: "notes",
+		note: NoteId.make(notes[0]!.id)
+	});
+	const highlighted = () => sheet.querySelector('[aria-current="true"]')?.textContent;
+	await vi.waitFor(() => assert.include(highlighted(), "Third"));
+
+	// Close the sheet: its keys come first.
+	fireEvent.click(screen.getByRole("button", { name: "Close" }));
+	await vi.waitFor(() => assert.isNull(screen.queryByRole("dialog")));
+	await press("j");
+	await vi.waitFor(() =>
+		assert.deepStrictEqual(router.state.location.search, {
+			in: "notes",
+			note: NoteId.make(notes[1]!.id)
+		})
+	);
+	assert.strictEqual(router.state.location.pathname, `/links/${links[0]!.id}`);
+});
+
+it("says when the note in the address is gone", async () => {
+	await open(`/links/${links[0]!.id}?note=019aef3c-7a10-7c3e-9d2b-4f6a8b1c2e09`);
+	await screen.findByText("That note was deleted.");
 });

@@ -5,9 +5,10 @@ import { LinkList } from "#features/links/components/link-list.tsx";
 import { useLinkView } from "#features/links/components/link-view.ts";
 import { useAdjacentLinks } from "#features/links/components/use-adjacent-links.ts";
 import { useLinkActions } from "#features/links/components/use-link-actions.ts";
+import { NoteList } from "#features/notes/components/note-list.tsx";
 import { ignoreShortcut } from "#lib/keyboard.ts";
 
-// Home, Favorites and Archived: the list column, and the reader of the open link (`/links/$linkId`) as a
+// Home, Favorites, Archived and Notes: the list column, and the reader of the open link (`/links/$linkId`) as a
 // child route, so the list stays mounted, with its scroll and loaded pages, while links open and close. From lg up they sit
 // side by side; below lg the list is hidden while a link is open (DESIGN.md, Responsive). Focus mode
 // (`?focus=1`) hides the list too.
@@ -21,10 +22,11 @@ export const Route = createFileRoute("/_authed/_library")({
 function Library() {
 	const { session } = Route.useRouteContext();
 	const linkId = useParams({ from: "/_authed/_library/links/$linkId", shouldThrow: false })?.linkId;
-	const focus = useSearch({ strict: false }).focus === 1;
+	const { focus: focusParam, note } = useSearch({ strict: false });
+	const focus = focusParam === 1;
 	const view = useLinkView();
 	const open = linkId !== undefined;
-	const adjacent = useAdjacentLinks({ userId: session.user.id, view, linkId, focus });
+	const adjacent = useAdjacentLinks({ userId: session.user.id, view, linkId, note, focus });
 	const { setFavorite, setArchived } = useLinkActions({
 		userId: session.user.id,
 		view,
@@ -57,13 +59,17 @@ function Library() {
 					focus ? "hidden" : open ? "hidden lg:flex" : "flex"
 				)}
 			>
-				<LinkList
-					userId={session.user.id}
-					view={view}
-					openId={linkId}
-					onFavorite={setFavorite}
-					onArchive={(link, archived) => void setArchived(link, archived)}
-				/>
+				{view === "notes" ? (
+					<NoteList userId={session.user.id} openNote={note} />
+				) : (
+					<LinkList
+						userId={session.user.id}
+						view={view}
+						openId={linkId}
+						onFavorite={setFavorite}
+						onArchive={(link, archived) => void setArchived(link, archived)}
+					/>
+				)}
 			</div>
 			<div className={cn("min-h-0 min-w-0 flex-1 flex-col", open ? "flex" : "hidden lg:flex")}>
 				<Outlet />

@@ -6,10 +6,10 @@ import { shortSavedAt } from "#lib/dates.ts";
 // How a link reads in the list and the reader.
 
 // "www.inkandswitch.com" → "inkandswitch.com".
-export const siteOf = (link: Link) => link.url.hostname.replace(/^www\./, "");
+export const siteOf = (link: Pick<Link, "url">) => link.url.hostname.replace(/^www\./, "");
 
 // The address without the scheme: "inkandswitch.com/local-first/".
-export const addressOf = (link: Link) => {
+export const addressOf = (link: Pick<Link, "url">) => {
 	const path = link.url.pathname === "/" ? "" : link.url.pathname;
 	return `${siteOf(link)}${path}${link.url.search}`;
 };

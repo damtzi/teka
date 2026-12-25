@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { Link as LinkData, LinkId, LinkView } from "@teka/domain";
-import { Archive, Bookmark, Heart, LoaderCircle } from "lucide-react";
+import { Archive, Bookmark, Heart } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Button } from "#components/ui/button.tsx";
 import {
@@ -16,6 +16,7 @@ import { listLinksQuery } from "#features/links/api/list-links.ts";
 import { groupByDay } from "#lib/dates.ts";
 import { dateOf, readingTimeOf, rowDateOf, siteOf, statusLineOf, titleOf } from "./link-text.ts";
 import { linkSearch, viewTitles } from "./link-view.ts";
+import { LoadMore } from "./load-more.tsx";
 import { useRefetchLink } from "./use-refetch-link.ts";
 
 const empty = {
@@ -124,6 +125,7 @@ export function LinkList({
 										favorite={link.favoritedAt !== null}
 										favoriteMark={view !== "favorites"}
 										archived={link.archivedAt !== null}
+										notes={link.noteCount}
 										original={link.url.href}
 										onFavorite={() => onFavorite(link, link.favoritedAt === null)}
 										onArchive={() => onArchive(link, link.archivedAt === null)}
@@ -135,36 +137,7 @@ export function LinkList({
 								))}
 							</SavedItemList>
 						))}
-						{links.hasNextPage && !links.isFetchNextPageError && (
-							<div className="flex pt-2 pl-3">
-								<Button
-									variant="outline"
-									size="sm"
-									disabled={links.isFetchingNextPage}
-									onClick={() => void links.fetchNextPage()}
-								>
-									{links.isFetchingNextPage && (
-										<LoaderCircle data-icon="inline-start" className="animate-spin" />
-									)}
-									{links.isFetchingNextPage ? "Loading…" : "Load more"}
-								</Button>
-							</div>
-						)}
-						{links.isFetchNextPageError && (
-							<div className="flex flex-col items-start gap-2 pt-4 pl-3">
-								<p role="alert" className="text-sm text-danger">
-									Couldn’t load more links.
-								</p>
-								<Button
-									variant="outline"
-									size="sm"
-									disabled={links.isFetchingNextPage}
-									onClick={() => void links.fetchNextPage()}
-								>
-									Try again
-								</Button>
-							</div>
-						)}
+						<LoadMore list={links} failed="Couldn’t load more links." />
 					</>
 				)}
 			</div>

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link as RouterLink, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
-import type { Link, LinkId } from "@teka/domain";
+import type { Link, LinkId, NoteId } from "@teka/domain";
 import { cn } from "cn";
 import {
 	Archive,
@@ -37,9 +37,11 @@ import {
 } from "#components/ui/empty.tsx";
 import { Kbd } from "#components/ui/kbd.tsx";
 import { SiteInitial } from "#components/ui/saved-item.tsx";
+import { Separator } from "#components/ui/separator.tsx";
 import { Skeleton } from "#components/ui/skeleton.tsx";
 import { getLinkQuery } from "#features/links/api/get-link.ts";
 import { linkContentQuery } from "#features/links/api/link-content.ts";
+import { LinkNotes, useNoteCount } from "#features/notes/components/link-notes.tsx";
 import { useIsDesktop } from "#hooks/use-media-query.ts";
 import { longSavedAt } from "#lib/dates.ts";
 import { ignoreShortcut } from "#lib/keyboard.ts";
@@ -58,20 +60,30 @@ import { useRefetchLink } from "./use-refetch-link.ts";
 import { useAdjacentLinks } from "./use-adjacent-links.ts";
 
 // The reader pane of `/links/$linkId`: the toolbar, the article (or why there is none yet: fetching,
-// failed, blocked, too large) and the details, a side panel from lg up and a bottom sheet below.
+// failed, blocked, too large), and the notes and details: a side panel from lg up and a bottom sheet below.
+// `note` is the note to highlight; opening one opens the panel or the sheet it is in.
 // Paper: "Home – article", "Home – reader states", "Home – details sheet, phone", "Home – focus mode"
 // and "Home – link not found".
 //
 // Keys: `Esc` leaves focus mode, or else closes the link; `⇧F` turns focus mode on and off; `f` makes
 // the link a favorite or not; `e` archives it or moves it back to Home.
-export function Reader({ userId, linkId }: { readonly userId: string; readonly linkId: LinkId }) {
+export function Reader({
+	userId,
+	linkId,
+	note
+}: {
+	readonly userId: string;
+	readonly linkId: LinkId;
+	/** From `?note=`. */
+	readonly note: NoteId | undefined;
+}) {
 	const queryClient = useQueryClient();
 	// The loader made sure it is in the cache, so `data` is there on the first render.
 	const { data: link } = useQuery(getLinkQuery(queryClient, userId, linkId));
 	const view = useLinkView();
 	const focus = useFocusMode();
 	const navigate = useNavigate();
-	const adjacent = useAdjacentLinks({ userId, view, linkId, focus: focus.on });
+	const adjacent = useAdjacentLinks({ userId, view, linkId, note, focus: focus.on });
 	const { setFavorite, setArchived } = useLinkActions({
 		userId,
 		view,
@@ -81,6 +93,17 @@ export function Reader({ userId, linkId }: { readonly userId: string; readonly l
 	const desktop = useIsDesktop();
 	const [panelOpen, setPanelOpen] = useState(true);
 	const [sheetOpen, setSheetOpen] = useState(false);
+	const noteCount = useNoteCount(userId, linkId);
+	// Once per note, so closing the panel or the sheet afterwards sticks. Focus mode has neither: the
+	// note waits until it is off.
+	const [shownNote, setShownNote] = useState<NoteId>();
+	if (note !== shownNote && !focus.on) {
+		setShownNote(note);
+		if (note !== undefined) {
+			setPanelOpen(true);
+			setSheetOpen(true);
+		}
+	}
 
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
@@ -182,7 +205,13 @@ export function Reader({ userId, linkId }: { readonly userId: string; readonly l
 						</ToolbarButton>
 						{openOriginal}
 						<ToolbarButton
-							label={desktop ? (panelOpen ? "Hide details" : "Show details") : "Details"}
+							label={
+								desktop
+									? panelOpen
+										? "Hide notes and details"
+										: "Show notes and details"
+									: "Notes and details"
+							}
 							pressed={showPanel}
 							onClick={() => (desktop ? setPanelOpen(!panelOpen) : setSheetOpen(true))}
 						>
@@ -206,17 +235,41 @@ export function Reader({ userId, linkId }: { readonly userId: string; readonly l
 				</div>
 				{showPanel && (
 					<aside
-						aria-label="Details"
+						aria-label="Notes and details"
 						className="flex w-70 shrink-0 flex-col gap-5 overflow-y-auto border-l border-border-default p-5"
 					>
+						<section aria-labelledby="notes-heading" className="flex flex-col gap-2.5">
+							<div className="flex items-baseline justify-between gap-2">
+								<h2 id="notes-heading" className="text-sm font-semibold">
+									Notes
+								</h2>
+								{noteCount !== undefined && (
+									<span className="text-xs text-content-tertiary">{noteCount}</span>
+								)}
+							</div>
+							<LinkNotes key={link.id} userId={userId} linkId={link.id} highlighted={note} />
+						</section>
+						<Separator />
 						<h2 className="text-sm font-semibold">Details</h2>
 						<Details link={link} />
 					</aside>
 				)}
 			</div>
 			{!desktop && (
-				<BottomSheet open={sheetOpen} onOpenChange={setSheetOpen} title="Details" showClose>
-					<Details link={link} />
+				<BottomSheet
+					open={sheetOpen}
+					onOpenChange={setSheetOpen}
+					title="Notes"
+					count={noteCount}
+					showClose
+				>
+					{/* The padding leaves room for the focus rings, which the scroll area would cut off. */}
+					<div className="-mx-5 flex min-h-0 flex-col gap-4 overflow-y-auto px-5 py-1">
+						<LinkNotes key={link.id} userId={userId} linkId={link.id} highlighted={note} />
+						<Separator />
+						<h2 className="text-sm font-semibold">Details</h2>
+						<Details link={link} />
+					</div>
 				</BottomSheet>
 			)}
 		</div>
@@ -627,9 +680,10 @@ function Detail({
 function useFocusMode() {
 	const navigate = useNavigate();
 	const view = useLinkView();
-	const on = useSearch({ strict: false }).focus === 1;
+	const { focus, note } = useSearch({ strict: false });
+	const on = focus === 1;
 	return {
 		on,
-		toggle: () => void navigate({ to: ".", search: linkSearch(view, !on) })
+		toggle: () => void navigate({ to: ".", search: linkSearch(view, { focus: !on, note }) })
 	};
 }

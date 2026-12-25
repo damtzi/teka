@@ -1,11 +1,14 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { LinkChanged, livePath, livePing, livePong, LiveMessage } from "@teka/api";
+import { livePath, LiveMessage, livePing, livePong, NoteChanged } from "@teka/api";
+import type { LinkId } from "@teka/domain";
 import { Option, Schema } from "effect";
+import { isRemovingNote } from "#features/notes/api/change-note.ts";
+import { noteListKey } from "#features/notes/api/list-notes.ts";
 import { getLinkKey } from "./get-link.ts";
 import { linkListsKey } from "./list-links.ts";
 import { isUpdating, isUpdatingLink } from "./update-link.ts";
 
-// The server's "link X changed" pushes (ADR 9). Messages carry no data: each one marks the right
+// The server's "link X changed" and "a note on link X changed" pushes (ADR 9, ADR 11). Messages carry no data: each one marks the right
 // queries stale and they refetch through the HTTP API. Pushes are sent once and a closed socket
 // misses them, so every reconnect refetches all of the user's links instead.
 
@@ -14,9 +17,22 @@ const decode = Schema.decodeUnknownOption(LiveMessage);
 /** Marks what a message changed as stale; active queries refetch, the others on their next use. */
 export const applyLiveMessage = (queryClient: QueryClient, userId: string, data: unknown) => {
 	const event = decode(data);
-	if (Option.isNone(event) || !(event.value instanceof LinkChanged)) {
+	if (Option.isNone(event)) {
 		// A kind of event this build doesn't know: assume any link changed.
 		return queryClient.invalidateQueries({ queryKey: ["links", userId] });
+	}
+	// The same for notes, while this tab's own delete or undo is on its way.
+	const refetchNotes = (linkId: LinkId | null) =>
+		!isRemovingNote(queryClient, userId) &&
+		queryClient.invalidateQueries({ queryKey: noteListKey(userId, linkId) });
+	if (event.value instanceof NoteChanged) {
+		return Promise.all([
+			refetchNotes(event.value.linkId),
+			refetchNotes(null),
+			// The rows' counts.
+			!isUpdating(queryClient, userId) &&
+				queryClient.invalidateQueries({ queryKey: linkListsKey(userId) })
+		]);
 	}
 	const { id } = event.value;
 	// While this tab's own favorite or archive change is on its way, a refetch could bring back rows
@@ -26,7 +42,9 @@ export const applyLiveMessage = (queryClient: QueryClient, userId: string, data:
 		!isUpdating(queryClient, userId) &&
 			queryClient.invalidateQueries({ queryKey: linkListsKey(userId) }),
 		// The link, and under it its article (a Retry can change it).
-		!isUpdatingLink(id) && queryClient.invalidateQueries({ queryKey: getLinkKey(userId, id) })
+		!isUpdatingLink(id) && queryClient.invalidateQueries({ queryKey: getLinkKey(userId, id) }),
+		// The Notes page shows the title, which comes with the article.
+		refetchNotes(null)
 	]);
 };
 

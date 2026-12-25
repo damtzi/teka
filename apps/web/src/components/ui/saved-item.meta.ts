@@ -15,6 +15,7 @@ export const savedItemMeta = {
 	// Before its article is fetched, pass `status` and `statusText` ("Fetching article…"); failed and
 	// blocked rows take `onRetry`, which shows Retry under the link.
 	// The row draws its own favorite and archive controls; `onFavorite` and `onArchive` toggle them.
+	// `notes` is how many notes it has.
 	example:
 		'<SavedItemList label="Today"><SavedItem render={<Link to="/links/$linkId" params={{ linkId: link.id }} />} title="Local-first software" site="inkandswitch.com" author="Martin Kleppmann" excerpt="You own your data, in spite of the cloud." readingTime="32 min" savedAt="2h ago" favorite original={link.url.href} onFavorite={toggleFavorite} onArchive={toggleArchive} /></SavedItemList>',
 	allowedStyles: layoutStyles

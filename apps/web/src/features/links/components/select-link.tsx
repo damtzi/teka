@@ -7,7 +7,9 @@ import { useLinkView } from "./link-view.ts";
 // list is empty: there is nothing to select. Paper: "Home – list, desktop".
 export function SelectLink() {
 	const { session } = useRouteContext({ from: "/_authed" });
-	const links = useInfiniteQuery(listLinksQuery(session.user.id, useLinkView()));
+	const view = useLinkView();
+	// `/notes` has its own (`SelectNote`).
+	const links = useInfiniteQuery(listLinksQuery(session.user.id, view === "notes" ? "home" : view));
 	const empty = links.data?.pages.every((page) => page.links.length === 0);
 	return (
 		<div className="flex flex-1 items-center justify-center p-6">

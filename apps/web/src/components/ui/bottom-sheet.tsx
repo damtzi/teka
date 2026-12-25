@@ -18,6 +18,7 @@ function BottomSheet({
 	onOpenChange,
 	trigger,
 	title,
+	count,
 	description,
 	showClose = false,
 	children
@@ -27,6 +28,8 @@ function BottomSheet({
 	/** The Button that opens it, if any. */
 	readonly trigger?: ReactElement;
 	readonly title: string;
+	/** A quiet number after the title, such as how many notes. */
+	readonly count?: number | undefined;
 	readonly description?: string;
 	/** A close Button next to the title. Sheets with a form close with Esc or the scrim. */
 	readonly showClose?: boolean;
@@ -43,7 +46,12 @@ function BottomSheet({
 				<div aria-hidden className="h-1 w-9 shrink-0 self-center rounded-full bg-border-strong" />
 				<div className="flex items-center justify-between gap-2">
 					<div className="flex min-w-0 flex-col gap-0.5">
-						<SheetTitle className="font-semibold">{title}</SheetTitle>
+						<div className="flex items-baseline gap-2">
+							<SheetTitle className="font-semibold">{title}</SheetTitle>
+							{count !== undefined && (
+								<span className="text-xs text-content-tertiary">{count}</span>
+							)}
+						</div>
 						{description && <SheetDescription>{description}</SheetDescription>}
 					</div>
 					{showClose && (

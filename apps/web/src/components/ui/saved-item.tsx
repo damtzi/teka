@@ -22,8 +22,7 @@ import { Skeleton } from "#components/ui/skeleton.tsx";
 // A saved link in Home's list column, built on <Item> rendered as the router's <Link>: a source line
 // with the site's initial and the author, the title, a two-line excerpt and a meta line with the
 // reading time, the date and a heart on favorites. The link that is open in the reader is the one the router marks
-// `aria-current="page"`, and shows a fill. Paper: SavedItem (notes come with plan
-// stage 5).
+// `aria-current="page"`, and shows a fill. The meta line ends with how many notes it has. Paper: SavedItem.
 //
 // `status` (plan stage 3a): until the article is fetched, the meta line says so instead of the
 // excerpt and reading time. Failed and blocked rows show Retry, as a sibling of the link (a button
@@ -46,6 +45,7 @@ function SavedItem({
 	favorite = false,
 	favoriteMark = true,
 	archived = false,
+	notes = 0,
 	original,
 	onFavorite,
 	onArchive,
@@ -73,6 +73,8 @@ function SavedItem({
 	/** The heart in a favorite's meta line. Off in Favorites, where every row would have it. */
 	readonly favoriteMark?: boolean;
 	readonly archived?: boolean;
+	/** How many notes the link has. 0 shows nothing. */
+	readonly notes?: number;
 	/** The page's own address, for Open original in the menu. */
 	readonly original: string;
 	/** Adds to or removes from favorites. */
@@ -125,6 +127,12 @@ function SavedItem({
 						<>
 							<span aria-hidden>·</span>
 							<Heart className="size-3" role="img" aria-label="Favorite" />
+						</>
+					)}
+					{notes > 0 && (
+						<>
+							<span aria-hidden>·</span>
+							<span>{notes === 1 ? "1 note" : `${notes} notes`}</span>
 						</>
 					)}
 				</span>

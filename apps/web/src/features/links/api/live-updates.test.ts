@@ -14,6 +14,9 @@ const loaded = () => {
 		["links", "alice", "link", id],
 		["links", "alice", "link", id, "content"],
 		["links", "alice", "link", other],
+		["links", "alice", "notes", "all"],
+		["links", "alice", "notes", id],
+		["links", "alice", "notes", other],
 		["links", "bob"]
 	])
 		client.setQueryData(key, {});
@@ -40,7 +43,19 @@ describe("applyLiveMessage", () => {
 			`links/alice/link/${id}`,
 			`links/alice/link/${id}/content`,
 			"links/alice/list/favorites",
-			"links/alice/list/home"
+			"links/alice/list/home",
+			"links/alice/notes/all"
+		]);
+	});
+
+	it("marks the link's notes, the Notes page and the lists' counts stale for a note", async () => {
+		const client = loaded();
+		await applyLiveMessage(client, "alice", JSON.stringify({ _tag: "NoteChanged", linkId: id }));
+		assert.deepStrictEqual(stale(client), [
+			"links/alice/list/favorites",
+			"links/alice/list/home",
+			`links/alice/notes/${id}`,
+			"links/alice/notes/all"
 		]);
 	});
 
