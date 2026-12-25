@@ -24,7 +24,15 @@ function Toaster(props: ToasterProps) {
 					"--border-radius": "var(--radius-lg)"
 				} as CSSProperties
 			}
-			toastOptions={{ classNames: { toast: "cn-toast shadow-overlay" } }}
+			toastOptions={{
+				classNames: {
+					toast: "cn-toast font-sans! shadow-overlay",
+					// Drawn as <Button variant="secondary" size="xs">, 36px high on phones. Sonner's own styles
+					// load later, hence the `!`.
+					actionButton:
+						"h-6! rounded-md! bg-fill-subtle! px-2! text-xs! font-medium! text-content-primary! max-md:h-9! max-md:px-3!"
+				}
+			}}
 			{...props}
 		/>
 	);
