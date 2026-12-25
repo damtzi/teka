@@ -82,7 +82,16 @@ Learning focus: partial updates (`PATCH`), optimistic updates in TanStack Query.
 
 ### 5. Notes
 
-ADR 7: a `notes` table. Add, edit in place (`⌘Enter` saves, `Esc` cancels), delete from the `…` menu. The details panel lists a link's notes; the Notes page lists all notes, newest first, and opens `/links/$linkId?note=$noteId` with that note highlighted.
+ADR 7: a `notes` table. ADR 11: notes are plain text at `/notes`, with `?link=` for one link's notes.
+
+- The details panel (a bottom sheet below `lg`) lists a link's notes above its details. Add, edit in place (`⌘Enter` saves, `Esc` cancels), delete from the `…` menu with Undo. The editor stays open until the note is saved, so a failed save keeps the text.
+- The Notes page lists all notes, newest first, and opens `/links/$linkId?in=notes&note=$noteId` with that note highlighted. `j` and `k` move from note to note.
+- Rows in every list say how many notes a link has.
+- Saving a link that is in the archive says so, and offers to open it there.
+
+Done when: add, edit, delete and Undo work from the panel and the sheet; a note opens highlighted from the Notes page; another tab sees the change; all checks pass at 390, 768 and 1440 px, light and dark.
+
+Learning focus: one-to-many relations, nested and top-level resources, counting in SQL, state in the URL.
 
 ### 6. Folders and tags
 
