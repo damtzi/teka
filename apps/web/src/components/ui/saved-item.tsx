@@ -44,6 +44,7 @@ function SavedItem({
 	onRetry,
 	retrying = false,
 	favorite = false,
+	favoriteMark = true,
 	archived = false,
 	original,
 	onFavorite,
@@ -69,6 +70,8 @@ function SavedItem({
 	readonly onRetry?: () => void;
 	readonly retrying?: boolean;
 	readonly favorite?: boolean;
+	/** The heart in a favorite's meta line. Off in Favorites, where every row would have it. */
+	readonly favoriteMark?: boolean;
 	readonly archived?: boolean;
 	/** The page's own address, for Open original in the menu. */
 	readonly original: string;
@@ -118,7 +121,7 @@ function SavedItem({
 						</>
 					)}
 					<span>{savedAt}</span>
-					{favorite && (
+					{favorite && favoriteMark && (
 						<>
 							<span aria-hidden>·</span>
 							<Heart className="size-3" role="img" aria-label="Favorite" />

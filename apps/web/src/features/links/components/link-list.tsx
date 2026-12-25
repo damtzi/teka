@@ -122,6 +122,7 @@ export function LinkList({
 										readingTime={readingTimeOf(link)}
 										savedAt={rowDateOf(view, link, now)}
 										favorite={link.favoritedAt !== null}
+										favoriteMark={view !== "favorites"}
 										archived={link.archivedAt !== null}
 										original={link.url.href}
 										onFavorite={() => onFavorite(link, link.favoritedAt === null)}
