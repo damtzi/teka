@@ -74,6 +74,7 @@ export function LinkList({
 					<span className="text-xs text-content-tertiary">{all.length}</span>
 				)}
 			</header>
+			{/* A refetch that fails keeps the rows: they are the last known state, and the next one catches up. */}
 			<div ref={list} className="flex flex-col gap-0.5 px-2 pb-4">
 				{links.isPending ? (
 					<div role="status" aria-label="Loading your links">
@@ -81,7 +82,7 @@ export function LinkList({
 						<SavedItemSkeleton titleWidth="w-45" />
 						<SavedItemSkeleton titleWidth="w-62.5" />
 					</div>
-				) : links.isError && !links.isFetchNextPageError ? (
+				) : all === undefined ? (
 					<div className="flex flex-col items-start gap-3 p-3">
 						<p role="alert" className="text-sm text-danger">
 							Couldn’t load your links.

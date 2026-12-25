@@ -81,6 +81,7 @@ beforeEach(() => {
 		if (url.pathname === "/api/auth/get-session") {
 			return Response.json({ user: { id: "user-1", email: "ada@example.com", name: "Ada" } });
 		}
+		if (down && url.pathname.startsWith("/api/links")) return new Response("Down", { status: 503 });
 		const view = url.pathname.match(/^\/api\/links(\/favorites|\/archived)?$/);
 		if (view) {
 			const inView = stored().filter((link) =>
@@ -92,7 +93,6 @@ beforeEach(() => {
 		}
 		const id = url.pathname.match(/^\/api\/links\/(.+)$/)?.[1];
 		if (method === "PATCH") {
-			if (down) return new Response("Down", { status: 503 });
 			const body = await new Request(input, init).json();
 			changed[id!] = {
 				...changed[id!],
@@ -228,12 +228,15 @@ it("goes to the previous link after archiving the last, then to the empty list",
 });
 
 it("puts the link back when archiving fails, and says so", async () => {
-	down = true;
 	await open(`/links/${links[0]!.id}`);
 	await screen.findByRole("heading", { name: "Local-first software" });
 	await screen.findByText("Cloudflare D1 docs");
+	// The whole Worker: the refetch after the failed change fails too.
+	down = true;
 	await press("e");
 	await screen.findByText("Couldn’t archive. Try again.");
+	await vi.waitFor(() => assert.isAbove(requests.filter((r) => r === "/api/links").length, 1));
+	await act(async () => {});
 	assert.isNotNull(row("Local-first software"));
 	assert.isNull(screen.queryByRole("button", { name: "Undo" }));
 });
