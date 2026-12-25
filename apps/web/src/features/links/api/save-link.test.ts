@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Api } from "@teka/api";
+import { LinkId } from "@teka/domain";
 import { Effect, Layer, Predicate } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
@@ -67,10 +68,28 @@ describe("saveLink", () => {
 				"https://example.com",
 				answering(409, {
 					_tag: "LinkAlreadySaved",
-					linkId: "019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d3e"
+					linkId: "019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d3e",
+					archived: false
 				})
 			);
 			assert.deepStrictEqual(error, failed("You already saved this link."));
+		})
+	);
+
+	it.effect("says where an archived link is on 409", () =>
+		Effect.gen(function* () {
+			const linkId = LinkId.make("019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d3e");
+			const error = yield* save(
+				"https://example.com",
+				answering(409, { _tag: "LinkAlreadySaved", linkId, archived: true })
+			);
+			assert.deepStrictEqual(
+				error,
+				new SaveLinkFailed({
+					message: "You already saved this link. It’s in your archive.",
+					archivedId: linkId
+				})
+			);
 		})
 	);
 

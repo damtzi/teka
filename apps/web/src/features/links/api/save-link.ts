@@ -1,10 +1,12 @@
-import { LinkUrl } from "@teka/domain";
+import { LinkId, LinkUrl } from "@teka/domain";
 import { Effect, Option, Schema } from "effect";
 import { ApiClient } from "#lib/api-client.ts";
 
 // Saving a link failed. `message` is shown to the user.
 export class SaveLinkFailed extends Schema.TaggedError<SaveLinkFailed>()("SaveLinkFailed", {
-	message: Schema.String
+	message: Schema.String,
+	/** The link is already saved, in the archive: offer to open it there. */
+	archivedId: Schema.optionalKey(LinkId)
 }) {}
 
 const invalidUrl = new SaveLinkFailed({
@@ -27,8 +29,15 @@ export const saveLink = Effect.fnUntraced(
 		yield* client.links.save({ payload: { url: url.value, title: input.title.trim() || null } });
 	},
 	Effect.catchTags({
-		LinkAlreadySaved: () =>
-			Effect.fail(new SaveLinkFailed({ message: "You already saved this link." })),
+		LinkAlreadySaved: ({ linkId, archived }) =>
+			Effect.fail(
+				archived
+					? new SaveLinkFailed({
+							message: "You already saved this link. It’s in your archive.",
+							archivedId: linkId
+						})
+					: new SaveLinkFailed({ message: "You already saved this link." })
+			),
 		BadRequestProblem: () => Effect.fail(invalidUrl),
 		// The network, a 5xx, or a response that doesn't decode.
 		HttpClientError: () => Effect.fail(couldNotSave),

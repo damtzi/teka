@@ -135,10 +135,13 @@ export const LinksD1 = Layer.effect(
 					RETURNING id
 				`;
 				if (inserted.length === 0) {
-					const [existing] = yield* sql<{ id: string }>`
-						SELECT id FROM links WHERE user_id = ${userId} AND normalized_url = ${normalizedUrl}
+					const [existing] = yield* sql<{ id: string; archived_at: string | null }>`
+						SELECT id, archived_at FROM links WHERE user_id = ${userId} AND normalized_url = ${normalizedUrl}
 					`;
-					return yield* new LinkAlreadySaved({ linkId: LinkId.make(existing!.id) });
+					return yield* new LinkAlreadySaved({
+						linkId: LinkId.make(existing!.id),
+						archived: existing!.archived_at !== null
+					});
 				}
 				// If sending fails the save still stands: the link is `pending`, and Retry recovers it.
 				yield* queue.send(id);

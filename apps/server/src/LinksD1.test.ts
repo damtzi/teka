@@ -106,8 +106,14 @@ describe("LinksD1", () => {
 			const first = yield* save(alice, "https://example.com/a?utm_source=x");
 			const error = yield* Effect.flip(save(alice, "https://EXAMPLE.com/a/#top"));
 
-			assert.deepStrictEqual(error, new LinkAlreadySaved({ linkId: first.id }));
+			assert.deepStrictEqual(error, new LinkAlreadySaved({ linkId: first.id, archived: false }));
 			assert.strictEqual((yield* list(alice, null, 50)).links.length, 1);
+
+			// An archived link stays archived.
+			yield* update(alice, first.id, { archived: true });
+			const again = yield* Effect.flip(save(alice, "https://example.com/a"));
+			assert.deepStrictEqual(again, new LinkAlreadySaved({ linkId: first.id, archived: true }));
+			assert.deepStrictEqual(yield* idsIn("home"), []);
 		}).pipe(Effect.provide(TestLinks))
 	);
 

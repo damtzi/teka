@@ -1,6 +1,6 @@
 import { cn } from "cn";
 import { LoaderCircle } from "lucide-react";
-import type { FormEvent, ReactElement } from "react";
+import type { FormEvent, ReactElement, ReactNode } from "react";
 import { BottomSheet } from "#components/ui/bottom-sheet.tsx";
 import { Button } from "#components/ui/button.tsx";
 import { Field, FieldError, FieldLabel } from "#components/ui/field.tsx";
@@ -26,6 +26,8 @@ type SaveLinkProps = {
 	readonly saving: boolean;
 	/** Shown under the field. */
 	readonly error: string | undefined;
+	/** A Button next to Save that leads out of the error, such as "Open in Archived". */
+	readonly action?: ReactNode;
 	readonly onSubmit: () => void;
 };
 
@@ -76,9 +78,10 @@ function SaveLinkForm({
 	onUrlChange,
 	saving,
 	error,
+	action,
 	onSubmit,
 	sheet = false
-}: Pick<SaveLinkProps, "url" | "onUrlChange" | "saving" | "error" | "onSubmit"> & {
+}: Pick<SaveLinkProps, "url" | "onUrlChange" | "saving" | "error" | "action" | "onSubmit"> & {
 	readonly sheet?: boolean;
 }) {
 	const submit = (event: FormEvent) => {
@@ -110,11 +113,13 @@ function SaveLinkForm({
 				/>
 				<FieldError>{error}</FieldError>
 			</Field>
-			<div className={cn("flex", sheet ? "flex-col" : "justify-end")}>
+			<div className={cn("flex gap-2", sheet ? "flex-col" : "justify-end")}>
+				{!sheet && action}
 				<Button type="submit" size={sheet ? "lg" : "sm"} disabled={saving}>
 					{saving && <LoaderCircle data-icon="inline-start" className="animate-spin" />}
 					{saving ? "Saving…" : "Save"}
 				</Button>
+				{sheet && action}
 			</div>
 		</form>
 	);

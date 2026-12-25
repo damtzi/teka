@@ -131,6 +131,12 @@ beforeEach(() => {
 		if (url.pathname.startsWith("/api/notes")) {
 			return notesApi(method, url, () => new Request(input, init).json());
 		}
+		if (method === "POST" && url.pathname === "/api/links") {
+			return Response.json(
+				{ _tag: "LinkAlreadySaved", linkId: links[0]!.id, archived: true },
+				{ status: 409 }
+			);
+		}
 		if (down && url.pathname.startsWith("/api/links")) return new Response("Down", { status: 503 });
 		const view = url.pathname.match(/^\/api\/links(\/favorites|\/archived)?$/);
 		if (view) {
@@ -449,4 +455,19 @@ it("opens a note from the Notes page, highlighted, and moves from note to note",
 it("says when the note in the address is gone", async () => {
 	await open(`/links/${links[0]!.id}?note=019aef3c-7a10-7c3e-9d2b-4f6a8b1c2e09`);
 	await screen.findByText("That note was deleted.");
+});
+
+it("offers to open a link that is already saved, in the archive", async () => {
+	changed[links[0]!.id] = { archivedAt: "2026-12-24T10:00:00.000Z" };
+	const router = await open("/");
+	fireEvent.click(await screen.findByRole("button", { name: "Save link" }));
+	const url = (await screen.findByLabelText("Link")) as HTMLInputElement;
+	fireEvent.change(url, { target: { value: links[0]!.url } });
+	fireEvent.submit(url.form!);
+	await screen.findByText("You already saved this link. It’s in your archive.");
+	fireEvent.click(screen.getByText("Open in Archived"));
+	await screen.findByRole("heading", { name: "Local-first software" });
+	assert.deepStrictEqual(router.state.location.search, { in: "archived" });
+	await vi.waitFor(() => assert.isNull(screen.queryByRole("dialog")));
+	assert.deepStrictEqual(Object.keys(changed), [links[0]!.id]);
 });

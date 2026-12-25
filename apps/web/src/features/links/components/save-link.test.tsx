@@ -12,7 +12,11 @@ it("keeps the popover and the draft open, and shows why a save failed", async ()
 	// The Worker: the link is already saved.
 	vi.stubGlobal("fetch", async () =>
 		Response.json(
-			{ _tag: "LinkAlreadySaved", linkId: "019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d3e" },
+			{
+				_tag: "LinkAlreadySaved",
+				linkId: "019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d3e",
+				archived: false
+			},
 			{ status: 409 }
 		)
 	);

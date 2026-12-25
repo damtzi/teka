@@ -11,6 +11,7 @@ export const saveLinkPopoverMeta = {
 	],
 	aliases: ["save link", "add link", "save link form", "save link sheet"],
 	// Presentational: features/links/components/save-link.tsx owns the draft and the mutation.
+	// `action` goes next to Save when the error has a way out, such as opening the link it found.
 	// layout="sheet" below md (a bottom sheet with the same form), with the "+" icon Button as trigger.
 	example:
 		'<SaveLinkPopover trigger={<Button size="sm"><Plus data-icon="inline-start" />Save link</Button>} open={open} onOpenChange={setOpen} url={url} onUrlChange={setUrl} saving={save.isPending} error={message} onSubmit={() => save.mutate(url)} />',

@@ -81,7 +81,9 @@ export class ArticleContent extends Schema.Class<ArticleContent>("ArticleContent
 }) {}
 
 export class LinkAlreadySaved extends Schema.TaggedError<LinkAlreadySaved>()("LinkAlreadySaved", {
-	linkId: LinkId
+	linkId: LinkId,
+	/** Home doesn't show it then, so the user has to be told where it is. */
+	archived: Schema.Boolean
 }) {}
 
 // Missing, or saved by another user: the API answers both the same, so ids of other users' links

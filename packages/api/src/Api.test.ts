@@ -39,7 +39,7 @@ const LinksHandlers = HttpApiBuilder.group(Api, "links", (handlers) =>
 	handlers.handleAll({
 		save: ({ payload }) =>
 			payload.url.hostname === "saved.example"
-				? Effect.fail(new LinkAlreadySaved({ linkId: LinkId.make(linkId) }))
+				? Effect.fail(new LinkAlreadySaved({ linkId: LinkId.make(linkId), archived: true }))
 				: Effect.succeed(
 						new Link({
 							id: LinkId.make(linkId),
@@ -193,7 +193,11 @@ describe("POST /api/links", () => {
 	it("returns 409 with the existing link's id", async () => {
 		const response = await request("POST", "/api/links", { url: "https://saved.example" });
 		assert.strictEqual(response.status, 409);
-		assert.deepStrictEqual(await response.json(), { _tag: "LinkAlreadySaved", linkId });
+		assert.deepStrictEqual(await response.json(), {
+			_tag: "LinkAlreadySaved",
+			linkId,
+			archived: true
+		});
 	});
 
 	it("returns a 400 problem for a non-http URL", async () => {
