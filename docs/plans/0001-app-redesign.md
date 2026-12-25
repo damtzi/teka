@@ -69,7 +69,14 @@ Learning focus: Durable Objects, WebSockets and hibernation, push versus polling
 
 ### 4. Favorites and archive
 
-ADR 7: `favorited_at`, `archived_at`. One migration, endpoints to set and clear each, and the Favorites and Archived pages (same list, different filter and sort). Archive from the reader moves to the next link and shows the Undo toast. `f` and `e` shortcuts.
+ADR 7: `favorited_at`, `archived_at`. ADR 10: `PATCH /links/:id` changes them, `GET /links/favorites` and `GET /links/archived` list them, and an open link keeps the address `/links/$linkId`, with `?in=favorites` or `?in=archived` for the list beside it.
+
+- One migration, and the Favorites and Archived pages (same list, different filter and sort).
+- Archive from the reader shows the Undo toast and moves to the next link, or the previous one at the end of the list. In Favorites the link stays open, because it stays in that list.
+- `f` and `e` act on the open link. Rows have a heart and an archive Button on hover or focus, and a `…` menu on touch.
+- Two fixes from the first deploy: a fetch stopped by the CPU limit says so ("Too heavy to fetch"), and ADR 8 states the fixed retry delay.
+
+Done when: favorite, archive and Undo work from the list, the reader and the keyboard; a failed change rolls back; another tab sees the change; all checks pass at 390, 768 and 1440 px, light and dark.
 
 Learning focus: partial updates (`PATCH`), optimistic updates in TanStack Query.
 
