@@ -50,7 +50,8 @@ export const statusLineOf = (link: Link): string | null => {
 		case "blocked":
 			return link.failure === "not_html" ? "Not a web page" : "The site blocked fetching";
 		case "failed":
-			return link.failure === "not_fetched" ? "Not fetched yet" : "Couldn’t fetch the article";
+			if (link.failure === "not_fetched") return "Not fetched yet";
+			return link.failure === "too_heavy" ? "Too heavy to fetch" : "Couldn’t fetch the article";
 	}
 };
 
@@ -67,6 +68,11 @@ export const failureTextOf = (
 		unreachable: {
 			title: "Couldn’t fetch the article",
 			description: `${site} didn’t answer, even after a few tries.`
+		},
+		too_heavy: {
+			title: "Too heavy to fetch",
+			description:
+				"This page takes more work to read than Teka is allowed right now. Trying again sometimes works."
 		},
 		not_found: {
 			title: "Couldn’t fetch the article",

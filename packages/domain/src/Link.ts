@@ -33,6 +33,8 @@ export const FetchFailure = Schema.Literals([
 	"not_fetched",
 	// The site didn't answer, or kept answering 5xx or 429, until the retries ran out.
 	"unreachable",
+	// Every try was stopped halfway, such as by the CPU limit on Workers Free.
+	"too_heavy",
 	"not_found",
 	// 401, 403, 451, or a bot wall.
 	"refused",

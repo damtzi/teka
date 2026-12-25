@@ -23,7 +23,7 @@ Options considered for where the article is stored:
 
 ## Decision
 
-- **Background extraction on a queue.** Saving inserts the link with the status `pending` and sends `{ linkId }` to a Cloudflare Queue, then returns. A consumer in the same Worker fetches and extracts. A transient failure retries the message with backoff; after the last retry, the link becomes `failed` (the dead-letter queue's consumer records it). `waitUntil` is not used for this.
+- **Background extraction on a queue.** Saving inserts the link with the status `pending` and sends `{ linkId }` to a Cloudflare Queue, then returns. A consumer in the same Worker fetches and extracts. A transient failure retries the message, three times, 30 seconds apart; after the last retry, the link becomes `failed` (the dead-letter queue's consumer records it). `waitUntil` is not used for this.
 - **A status on the link:** `pending`, then `ready`, `failed`, `blocked` (the site refused, or it is not a web page) or `too_large`, with a short failure reason. A failed or blocked link shows the reason with a Retry Button, backed by `POST /links/:id/fetch`, which sets `pending` again and queues the link.
 - **Option B for storage.** `link_content` has `link_id` as its primary key (`REFERENCES links (id) ON DELETE CASCADE`), a `kind` (`article` now, `video` later, maybe `pdf`), the metadata and the cleaned body. A body over the row limit makes the link `too_large`, and the reader links to the original.
 - **One service for bodies.** Article bodies are read and written only through one Effect service (`LinkContentStore`: `get`, `put`, `delete`), so moving them to R2 later changes one implementation.
@@ -52,6 +52,10 @@ Settled with the owner before building stage 3a:
 
 On the free plan, Cloudflare stopped 91 of 119 fetches (`exceededCpu`). 18 of 25 long Wikipedia pages saved together failed, and so did a 32 KB and a 750 KB blog post saved one or two at a time. Fetches that worked used from 13 ms to about 2,000 ms of CPU. Which ones fail is not predictable: Cloudflare allows some overruns, then stops invocations early for a while.
 
-A stopped fetch is retried like a `Transient` one and ends as `failed` / `unreachable` after about 100 seconds, so no link stayed `pending`. The three retries came 30 seconds apart, without growing.
+A stopped fetch is retried like a `Transient` one and ended as `failed` / `unreachable` after about 100 seconds, so no link stayed `pending`.
+
+Since stage 4 it ends as `failed` / `too_heavy` instead. No code runs after Cloudflare stops a try, so each try first notes `too_heavy` on the pending link, and replaces the note if it gets to its end. Anything else that stops a try halfway gets the same reason.
+
+The three retries come 30 seconds apart, on purpose without growing: a longer wait would leave a link "Fetching" for over ten minutes, and could not apply to stopped tries, where no code runs to ask for it.
 
 The owner chose to stay on the free plan for now and move to Workers Paid ($5 a month) later. A lighter extractor and a size cap were considered: neither helps sign-in, which also goes over 10 ms, and a cap would not have saved the 32 KB page. After upgrading, deploy again: a Worker version keeps the CPU limit of the plan it was uploaded under.

@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import type { LiveEvent } from "@teka/api";
 import { LinkId, type UserId } from "@teka/domain";
-import { Effect, Layer, Predicate } from "effect";
+import { Deferred, Effect, Fiber, Layer, Predicate } from "effect";
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { fetchLink, giveUp } from "./FetchLinks.ts";
@@ -175,6 +175,35 @@ describe("fetchLink", () => {
 });
 
 describe("giveUp", () => {
+	it.effect("says the site didn't answer when the last try found it down", () =>
+		Effect.gen(function* () {
+			yield* insertPending;
+			yield* Effect.flip(fetchLink(id));
+			yield* giveUp(id);
+			assert.strictEqual((yield* row).failure, "unreachable");
+		}).pipe(Effect.provide(Test(() => html("Down", 503))))
+	);
+
+	it.effect("says the page is too heavy when the last try was stopped halfway", () =>
+		Effect.gen(function* () {
+			yield* insertPending;
+			// The first try finds the site down. The second is stopped while it works on the page.
+			yield* Effect.flip(fetchLink(id));
+			const halfway = yield* Deferred.make<void>();
+			const stopped = Layer.succeed(
+				HttpClient.HttpClient,
+				HttpClient.make(() =>
+					Deferred.succeed(halfway, undefined).pipe(Effect.andThen(Effect.never))
+				)
+			);
+			const fiber = yield* Effect.forkChild(fetchLink(id).pipe(Effect.provide(stopped)));
+			yield* Deferred.await(halfway);
+			yield* Fiber.interrupt(fiber);
+			yield* giveUp(id);
+			assert.strictEqual((yield* row).failure, "too_heavy");
+		}).pipe(Effect.provide(Test(() => html("Down", 503))))
+	);
+
 	it.effect("marks a link failed when its retries ran out", () =>
 		Effect.gen(function* () {
 			yield* insertPending;

@@ -53,7 +53,8 @@ const toLink = (row: typeof LinkRow.Type) =>
 		favoritedAt: row.favorited_at,
 		archivedAt: row.archived_at,
 		status: row.status,
-		failure: row.failure,
+		// While `pending`, the note of the try in progress (`FetchLinks.ts`).
+		failure: row.status === "pending" ? null : row.failure,
 		article:
 			row.content_kind === null || row.status !== "ready"
 				? null
