@@ -12,13 +12,13 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
-import { Route as AuthedHomeRouteImport } from './routes/_authed/_home'
-import { Route as AuthedArchivedRouteImport } from './routes/_authed/archived'
-import { Route as AuthedFavoritesRouteImport } from './routes/_authed/favorites'
+import { Route as AuthedLibraryRouteImport } from './routes/_authed/_library'
 import { Route as AuthedNotesRouteImport } from './routes/_authed/notes'
 import { Route as AuthedSettingsRouteImport } from './routes/_authed/settings'
-import { Route as AuthedHomeIndexRouteImport } from './routes/_authed/_home/index'
-import { Route as AuthedHomeLinksLinkIdRouteImport } from './routes/_authed/_home/links.$linkId'
+import { Route as AuthedLibraryIndexRouteImport } from './routes/_authed/_library/index'
+import { Route as AuthedLibraryArchivedRouteImport } from './routes/_authed/_library/archived'
+import { Route as AuthedLibraryFavoritesRouteImport } from './routes/_authed/_library/favorites'
+import { Route as AuthedLibraryLinksLinkIdRouteImport } from './routes/_authed/_library/links.$linkId'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -34,18 +34,8 @@ const SignUpRoute = SignUpRouteImport.update({
   path: '/sign-up',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthedHomeRoute = AuthedHomeRouteImport.update({
-  id: '/_home',
-  getParentRoute: () => AuthedRoute,
-} as any)
-const AuthedArchivedRoute = AuthedArchivedRouteImport.update({
-  id: '/archived',
-  path: '/archived',
-  getParentRoute: () => AuthedRoute,
-} as any)
-const AuthedFavoritesRoute = AuthedFavoritesRouteImport.update({
-  id: '/favorites',
-  path: '/favorites',
+const AuthedLibraryRoute = AuthedLibraryRouteImport.update({
+  id: '/_library',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedNotesRoute = AuthedNotesRouteImport.update({
@@ -58,49 +48,60 @@ const AuthedSettingsRoute = AuthedSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AuthedRoute,
 } as any)
-const AuthedHomeIndexRoute = AuthedHomeIndexRouteImport.update({
+const AuthedLibraryIndexRoute = AuthedLibraryIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => AuthedHomeRoute,
+  getParentRoute: () => AuthedLibraryRoute,
 } as any)
-const AuthedHomeLinksLinkIdRoute = AuthedHomeLinksLinkIdRouteImport.update({
-  id: '/links/$linkId',
-  path: '/links/$linkId',
-  getParentRoute: () => AuthedHomeRoute,
+const AuthedLibraryArchivedRoute = AuthedLibraryArchivedRouteImport.update({
+  id: '/archived',
+  path: '/archived',
+  getParentRoute: () => AuthedLibraryRoute,
 } as any)
+const AuthedLibraryFavoritesRoute = AuthedLibraryFavoritesRouteImport.update({
+  id: '/favorites',
+  path: '/favorites',
+  getParentRoute: () => AuthedLibraryRoute,
+} as any)
+const AuthedLibraryLinksLinkIdRoute =
+  AuthedLibraryLinksLinkIdRouteImport.update({
+    id: '/links/$linkId',
+    path: '/links/$linkId',
+    getParentRoute: () => AuthedLibraryRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof AuthedHomeIndexRoute
+  '/': typeof AuthedLibraryIndexRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
-  '/archived': typeof AuthedArchivedRoute
-  '/favorites': typeof AuthedFavoritesRoute
   '/notes': typeof AuthedNotesRoute
   '/settings': typeof AuthedSettingsRoute
-  '/links/$linkId': typeof AuthedHomeLinksLinkIdRoute
+  '/archived': typeof AuthedLibraryArchivedRoute
+  '/favorites': typeof AuthedLibraryFavoritesRoute
+  '/links/$linkId': typeof AuthedLibraryLinksLinkIdRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof AuthedHomeIndexRoute
+  '/': typeof AuthedLibraryIndexRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
-  '/archived': typeof AuthedArchivedRoute
-  '/favorites': typeof AuthedFavoritesRoute
   '/notes': typeof AuthedNotesRoute
   '/settings': typeof AuthedSettingsRoute
-  '/links/$linkId': typeof AuthedHomeLinksLinkIdRoute
+  '/archived': typeof AuthedLibraryArchivedRoute
+  '/favorites': typeof AuthedLibraryFavoritesRoute
+  '/links/$linkId': typeof AuthedLibraryLinksLinkIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authed': typeof AuthedRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
-  '/_authed/_home': typeof AuthedHomeRouteWithChildren
-  '/_authed/archived': typeof AuthedArchivedRoute
-  '/_authed/favorites': typeof AuthedFavoritesRoute
+  '/_authed/_library': typeof AuthedLibraryRouteWithChildren
   '/_authed/notes': typeof AuthedNotesRoute
   '/_authed/settings': typeof AuthedSettingsRoute
-  '/_authed/_home/': typeof AuthedHomeIndexRoute
-  '/_authed/_home/links/$linkId': typeof AuthedHomeLinksLinkIdRoute
+  '/_authed/_library/archived': typeof AuthedLibraryArchivedRoute
+  '/_authed/_library/favorites': typeof AuthedLibraryFavoritesRoute
+  '/_authed/_library/': typeof AuthedLibraryIndexRoute
+  '/_authed/_library/links/$linkId': typeof AuthedLibraryLinksLinkIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -108,33 +109,33 @@ export interface FileRouteTypes {
     | '/'
     | '/sign-in'
     | '/sign-up'
-    | '/archived'
-    | '/favorites'
     | '/notes'
     | '/settings'
+    | '/archived'
+    | '/favorites'
     | '/links/$linkId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/sign-in'
     | '/sign-up'
-    | '/archived'
-    | '/favorites'
     | '/notes'
     | '/settings'
+    | '/archived'
+    | '/favorites'
     | '/links/$linkId'
   id:
     | '__root__'
     | '/_authed'
     | '/sign-in'
     | '/sign-up'
-    | '/_authed/_home'
-    | '/_authed/archived'
-    | '/_authed/favorites'
+    | '/_authed/_library'
     | '/_authed/notes'
     | '/_authed/settings'
-    | '/_authed/_home/'
-    | '/_authed/_home/links/$linkId'
+    | '/_authed/_library/archived'
+    | '/_authed/_library/favorites'
+    | '/_authed/_library/'
+    | '/_authed/_library/links/$linkId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -166,25 +167,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignUpRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authed/_home': {
-      id: '/_authed/_home'
+    '/_authed/_library': {
+      id: '/_authed/_library'
       path: ''
       fullPath: '/'
-      preLoaderRoute: typeof AuthedHomeRouteImport
-      parentRoute: typeof AuthedRoute
-    }
-    '/_authed/archived': {
-      id: '/_authed/archived'
-      path: '/archived'
-      fullPath: '/archived'
-      preLoaderRoute: typeof AuthedArchivedRouteImport
-      parentRoute: typeof AuthedRoute
-    }
-    '/_authed/favorites': {
-      id: '/_authed/favorites'
-      path: '/favorites'
-      fullPath: '/favorites'
-      preLoaderRoute: typeof AuthedFavoritesRouteImport
+      preLoaderRoute: typeof AuthedLibraryRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/notes': {
@@ -201,49 +188,63 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedSettingsRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/_home/': {
-      id: '/_authed/_home/'
+    '/_authed/_library/': {
+      id: '/_authed/_library/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof AuthedHomeIndexRouteImport
-      parentRoute: typeof AuthedHomeRoute
+      preLoaderRoute: typeof AuthedLibraryIndexRouteImport
+      parentRoute: typeof AuthedLibraryRoute
     }
-    '/_authed/_home/links/$linkId': {
-      id: '/_authed/_home/links/$linkId'
+    '/_authed/_library/archived': {
+      id: '/_authed/_library/archived'
+      path: '/archived'
+      fullPath: '/archived'
+      preLoaderRoute: typeof AuthedLibraryArchivedRouteImport
+      parentRoute: typeof AuthedLibraryRoute
+    }
+    '/_authed/_library/favorites': {
+      id: '/_authed/_library/favorites'
+      path: '/favorites'
+      fullPath: '/favorites'
+      preLoaderRoute: typeof AuthedLibraryFavoritesRouteImport
+      parentRoute: typeof AuthedLibraryRoute
+    }
+    '/_authed/_library/links/$linkId': {
+      id: '/_authed/_library/links/$linkId'
       path: '/links/$linkId'
       fullPath: '/links/$linkId'
-      preLoaderRoute: typeof AuthedHomeLinksLinkIdRouteImport
-      parentRoute: typeof AuthedHomeRoute
+      preLoaderRoute: typeof AuthedLibraryLinksLinkIdRouteImport
+      parentRoute: typeof AuthedLibraryRoute
     }
   }
 }
 
-interface AuthedHomeRouteChildren {
-  AuthedHomeIndexRoute: typeof AuthedHomeIndexRoute
-  AuthedHomeLinksLinkIdRoute: typeof AuthedHomeLinksLinkIdRoute
+interface AuthedLibraryRouteChildren {
+  AuthedLibraryArchivedRoute: typeof AuthedLibraryArchivedRoute
+  AuthedLibraryFavoritesRoute: typeof AuthedLibraryFavoritesRoute
+  AuthedLibraryIndexRoute: typeof AuthedLibraryIndexRoute
+  AuthedLibraryLinksLinkIdRoute: typeof AuthedLibraryLinksLinkIdRoute
 }
 
-const AuthedHomeRouteChildren: AuthedHomeRouteChildren = {
-  AuthedHomeIndexRoute: AuthedHomeIndexRoute,
-  AuthedHomeLinksLinkIdRoute: AuthedHomeLinksLinkIdRoute,
+const AuthedLibraryRouteChildren: AuthedLibraryRouteChildren = {
+  AuthedLibraryArchivedRoute: AuthedLibraryArchivedRoute,
+  AuthedLibraryFavoritesRoute: AuthedLibraryFavoritesRoute,
+  AuthedLibraryIndexRoute: AuthedLibraryIndexRoute,
+  AuthedLibraryLinksLinkIdRoute: AuthedLibraryLinksLinkIdRoute,
 }
 
-const AuthedHomeRouteWithChildren = AuthedHomeRoute._addFileChildren(
-  AuthedHomeRouteChildren,
+const AuthedLibraryRouteWithChildren = AuthedLibraryRoute._addFileChildren(
+  AuthedLibraryRouteChildren,
 )
 
 interface AuthedRouteChildren {
-  AuthedHomeRoute: typeof AuthedHomeRouteWithChildren
-  AuthedArchivedRoute: typeof AuthedArchivedRoute
-  AuthedFavoritesRoute: typeof AuthedFavoritesRoute
+  AuthedLibraryRoute: typeof AuthedLibraryRouteWithChildren
   AuthedNotesRoute: typeof AuthedNotesRoute
   AuthedSettingsRoute: typeof AuthedSettingsRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
-  AuthedHomeRoute: AuthedHomeRouteWithChildren,
-  AuthedArchivedRoute: AuthedArchivedRoute,
-  AuthedFavoritesRoute: AuthedFavoritesRoute,
+  AuthedLibraryRoute: AuthedLibraryRouteWithChildren,
   AuthedNotesRoute: AuthedNotesRoute,
   AuthedSettingsRoute: AuthedSettingsRoute,
 }

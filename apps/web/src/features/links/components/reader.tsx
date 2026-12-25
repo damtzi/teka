@@ -3,6 +3,7 @@ import { Link as RouterLink, useNavigate, useRouter, useSearch } from "@tanstack
 import type { Link, LinkId } from "@teka/domain";
 import { cn } from "cn";
 import {
+	Archive,
 	ArrowLeft,
 	Calendar,
 	ChevronDown,
@@ -11,6 +12,7 @@ import {
 	Clock,
 	ExternalLink,
 	Globe,
+	Heart,
 	Link as LinkIcon,
 	LoaderCircle,
 	Maximize2,
@@ -21,6 +23,7 @@ import {
 	UserRound,
 	X
 } from "lucide-react";
+import { DateTime } from "effect";
 import { useEffect, useState, type ReactNode } from "react";
 import { BottomSheet } from "#components/ui/bottom-sheet.tsx";
 import { Button } from "#components/ui/button.tsx";
@@ -43,11 +46,14 @@ import { ignoreShortcut } from "#lib/keyboard.ts";
 import {
 	addressOf,
 	failureTextOf,
+	lowerFirst,
 	readingTimeOf,
 	savedDateOf,
 	siteOf,
 	titleOf
 } from "./link-text.ts";
+import { linkSearch, useLinkView, viewPaths } from "./link-view.ts";
+import { useLinkActions } from "./use-link-actions.ts";
 import { useRefetchLink } from "./use-refetch-link.ts";
 import { useAdjacentLinks } from "./use-adjacent-links.ts";
 
@@ -56,14 +62,22 @@ import { useAdjacentLinks } from "./use-adjacent-links.ts";
 // Paper: "Home – article", "Home – reader states", "Home – details sheet, phone", "Home – focus mode"
 // and "Home – link not found".
 //
-// Keys: `Esc` leaves focus mode, or else closes the link; `⇧F` turns focus mode on and off.
+// Keys: `Esc` leaves focus mode, or else closes the link; `⇧F` turns focus mode on and off; `f` makes
+// the link a favorite or not; `e` archives it or moves it back to Home.
 export function Reader({ userId, linkId }: { readonly userId: string; readonly linkId: LinkId }) {
 	const queryClient = useQueryClient();
 	// The loader made sure it is in the cache, so `data` is there on the first render.
 	const { data: link } = useQuery(getLinkQuery(queryClient, userId, linkId));
+	const view = useLinkView();
 	const focus = useFocusMode();
 	const navigate = useNavigate();
-	const adjacent = useAdjacentLinks({ userId, linkId, focus: focus.on });
+	const adjacent = useAdjacentLinks({ userId, view, linkId, focus: focus.on });
+	const { setFavorite, setArchived } = useLinkActions({
+		userId,
+		view,
+		openId: linkId,
+		leave: adjacent.leave
+	});
 	const desktop = useIsDesktop();
 	const [panelOpen, setPanelOpen] = useState(true);
 	const [sheetOpen, setSheetOpen] = useState(false);
@@ -75,15 +89,24 @@ export function Reader({ userId, linkId }: { readonly userId: string; readonly l
 				event.preventDefault();
 				// Focus mode first, then the link: back to the list.
 				if (focus.on) focus.toggle();
-				else void navigate({ to: "/" });
+				else void navigate({ to: viewPaths[view] });
 			} else if (event.key === "F" && event.shiftKey) {
 				event.preventDefault();
 				focus.toggle();
+			} else if (link !== undefined && !event.shiftKey && !event.repeat) {
+				// Not on repeat: holding `e` would archive the whole list.
+				if (event.key === "f") {
+					event.preventDefault();
+					setFavorite(link, link.favoritedAt === null);
+				} else if (event.key === "e") {
+					event.preventDefault();
+					void setArchived(link, link.archivedAt === null);
+				}
 			}
 		};
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [focus, navigate]);
+	}, [focus, navigate, view, link, setFavorite, setArchived]);
 
 	if (link === undefined) return <ReaderPending />;
 
@@ -141,6 +164,22 @@ export function Reader({ userId, linkId }: { readonly userId: string; readonly l
 						<CloseButton />
 						{step}
 						<div className="flex-1" />
+						<ToolbarButton
+							label="Favorite"
+							shortcut="F"
+							pressed={link.favoritedAt !== null}
+							onClick={() => setFavorite(link, link.favoritedAt === null)}
+						>
+							<Heart />
+						</ToolbarButton>
+						<ToolbarButton
+							label="Archive"
+							shortcut="E"
+							pressed={link.archivedAt !== null}
+							onClick={() => void setArchived(link, link.archivedAt === null)}
+						>
+							<Archive />
+						</ToolbarButton>
 						{openOriginal}
 						<ToolbarButton
 							label={desktop ? (panelOpen ? "Hide details" : "Show details") : "Details"}
@@ -155,6 +194,12 @@ export function Reader({ userId, linkId }: { readonly userId: string; readonly l
 					</>
 				)}
 			</Toolbar>
+			{link.archivedAt !== null && !focus.on && (
+				<ArchivedBanner
+					archivedAt={link.archivedAt}
+					onMoveToHome={() => void setArchived(link, false)}
+				/>
+			)}
 			<div className="flex min-h-0 flex-1">
 				<div className="min-w-0 flex-1 overflow-y-auto">
 					<Article userId={userId} link={link} />
@@ -285,6 +330,27 @@ function Toolbar({
 	);
 }
 
+// Says an open link is archived, with the way back.
+function ArchivedBanner({
+	archivedAt,
+	onMoveToHome
+}: {
+	readonly archivedAt: DateTime.Utc;
+	readonly onMoveToHome: () => void;
+}) {
+	return (
+		<div className="flex shrink-0 items-center gap-2 border-b border-border-default bg-surface-sunken py-1.5 pr-2 pl-4 text-sm text-content-secondary">
+			<Archive aria-hidden className="size-3.5 text-content-tertiary" />
+			<p className="flex-1">Archived {lowerFirst(longDate(archivedAt))}</p>
+			<Button variant="ghost" size="sm" className="max-md:h-9" onClick={onMoveToHome}>
+				Move to Home
+			</Button>
+		</div>
+	);
+}
+
+const longDate = (date: DateTime.Utc) => longSavedAt(DateTime.toDate(date), new Date());
+
 function ToolbarButton({
 	label,
 	shortcut,
@@ -323,7 +389,7 @@ function CloseButton() {
 			variant="ghost"
 			size="icon-touch"
 			nativeButton={false}
-			render={<RouterLink to="/" />}
+			render={<RouterLink to={viewPaths[useLinkView()]} />}
 			aria-label="Close"
 			title="Close (Esc)"
 		>
@@ -501,12 +567,6 @@ function OpenOriginal({ link }: { readonly link: Link }) {
 	);
 }
 
-// "Today at 13:02" → "today at 13:02", after "Saved". Month names keep their capital.
-const lowerFirst = (text: string) =>
-	text.startsWith("Today") || text.startsWith("Yesterday")
-		? text[0]!.toLowerCase() + text.slice(1)
-		: text;
-
 // "2019-04-01T…" → "April 2019"; text that isn't a date is shown as it is.
 const publishedOf = (value: string) => {
 	const date = new Date(value);
@@ -531,6 +591,12 @@ function Details({ link }: { readonly link: Link }) {
 			)}
 			<Detail icon={<LinkIcon />} label="Address" value={addressOf(link)} />
 			<Detail icon={<Clock />} label="Saved" value={longSavedAt(savedDateOf(link), new Date())} />
+			{link.favoritedAt && (
+				<Detail icon={<Heart />} label="Favorited" value={longDate(link.favoritedAt)} />
+			)}
+			{link.archivedAt && (
+				<Detail icon={<Archive />} label="Archived" value={longDate(link.archivedAt)} />
+			)}
 		</dl>
 	);
 }
@@ -560,9 +626,10 @@ function Detail({
 // Focus mode lives in the URL (`?focus=1`), so a reload or a shared address keeps it.
 function useFocusMode() {
 	const navigate = useNavigate();
+	const view = useLinkView();
 	const on = useSearch({ strict: false }).focus === 1;
 	return {
 		on,
-		toggle: () => void navigate({ to: ".", search: on ? {} : { focus: 1 } })
+		toggle: () => void navigate({ to: ".", search: linkSearch(view, !on) })
 	};
 }

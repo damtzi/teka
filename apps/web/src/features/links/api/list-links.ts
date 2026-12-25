@@ -1,4 +1,5 @@
 import { infiniteQueryOptions } from "@tanstack/react-query";
+import type { LinkView } from "@teka/domain";
 import { Effect, Schema } from "effect";
 import { ApiClient } from "#lib/api-client.ts";
 import { runtime } from "#lib/runtime.ts";
@@ -9,19 +10,33 @@ export class LinksUnavailable extends Schema.TaggedError<LinksUnavailable>()(
 	{}
 ) {}
 
-// The signed-in user's links, newest first, one page per "Load more". Fails with
-// `InvalidCursor`, `Unauthorized` or `LinksUnavailable`.
+/** The prefix of every list's key: Home, Favorites and Archived. */
+export const linkListsKey = (userId: string) => ["links", userId, "list"] as const;
+
+const fetchPage = (view: LinkView, cursor: string | null) =>
+	ApiClient.use((client) => {
+		const page = { query: cursor === null ? {} : { cursor } };
+		switch (view) {
+			case "home":
+				return client.links.list(page);
+			case "favorites":
+				return client.links.favorites(page);
+			case "archived":
+				return client.links.archived(page);
+		}
+	});
+
+// One of the signed-in user's lists (ADR 7), newest first by its own date, one page per "Load more".
+// Fails with `InvalidCursor`, `Unauthorized` or `LinksUnavailable`.
 //
 // The server picks the user from the session cookie. The id keys the cache, so one account
 // never sees another's cached pages after signing out and in again.
-export const listLinksQuery = (userId: string) =>
+export const listLinksQuery = (userId: string, view: LinkView) =>
 	infiniteQueryOptions({
-		queryKey: ["links", userId],
+		queryKey: [...linkListsKey(userId), view],
 		queryFn: ({ pageParam, signal }) =>
 			runtime.runPromise(
-				ApiClient.use((client) =>
-					client.links.list({ query: pageParam === null ? {} : { cursor: pageParam } })
-				).pipe(
+				fetchPage(view, pageParam).pipe(
 					Effect.catchTags({
 						BadRequestProblem: () => Effect.fail(new LinksUnavailable()),
 						InternalServerErrorProblem: () => Effect.fail(new LinksUnavailable()),

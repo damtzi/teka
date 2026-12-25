@@ -1,6 +1,9 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { LinkChanged, livePath, livePing, livePong, LiveMessage } from "@teka/api";
 import { Option, Schema } from "effect";
+import { getLinkKey } from "./get-link.ts";
+import { linkListsKey } from "./list-links.ts";
+import { isUpdating, isUpdatingLink } from "./update-link.ts";
 
 // The server's "link X changed" pushes (ADR 9). Messages carry no data: each one marks the right
 // queries stale and they refetch through the HTTP API. Pushes are sent once and a closed socket
@@ -16,11 +19,14 @@ export const applyLiveMessage = (queryClient: QueryClient, userId: string, data:
 		return queryClient.invalidateQueries({ queryKey: ["links", userId] });
 	}
 	const { id } = event.value;
+	// While this tab's own favorite or archive change is on its way, a refetch could bring back rows
+	// from before it. Those changes refetch the lists and their link when the last one is done.
 	return Promise.all([
-		// The list: a new link, or a row's status, excerpt and reading time.
-		queryClient.invalidateQueries({ queryKey: ["links", userId], exact: true }),
+		// The lists: a new link, a row's status, excerpt and reading time, or a link that moved.
+		!isUpdating(queryClient, userId) &&
+			queryClient.invalidateQueries({ queryKey: linkListsKey(userId) }),
 		// The link, and under it its article (a Retry can change it).
-		queryClient.invalidateQueries({ queryKey: ["links", userId, "link", id] })
+		!isUpdatingLink(id) && queryClient.invalidateQueries({ queryKey: getLinkKey(userId, id) })
 	]);
 };
 

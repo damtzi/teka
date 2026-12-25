@@ -9,7 +9,8 @@ const other = "019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d3f";
 const loaded = () => {
 	const client = new QueryClient();
 	for (const key of [
-		["links", "alice"],
+		["links", "alice", "list", "home"],
+		["links", "alice", "list", "favorites"],
 		["links", "alice", "link", id],
 		["links", "alice", "link", id, "content"],
 		["links", "alice", "link", other],
@@ -28,7 +29,7 @@ const stale = (client: QueryClient) =>
 		.toSorted();
 
 describe("applyLiveMessage", () => {
-	it("marks the list, the link and its article stale, nothing else", async () => {
+	it("marks the lists, the link and its article stale, nothing else", async () => {
 		const client = loaded();
 		await applyLiveMessage(
 			client,
@@ -36,9 +37,10 @@ describe("applyLiveMessage", () => {
 			JSON.stringify({ _tag: "LinkChanged", id, status: "ready" })
 		);
 		assert.deepStrictEqual(stale(client), [
-			"links/alice",
 			`links/alice/link/${id}`,
-			`links/alice/link/${id}/content`
+			`links/alice/link/${id}/content`,
+			"links/alice/list/favorites",
+			"links/alice/list/home"
 		]);
 	});
 

@@ -1,27 +1,36 @@
 import { createFileRoute, Outlet, useParams, useSearch } from "@tanstack/react-router";
 import { cn } from "cn";
 import { useEffect } from "react";
-import { HomeList } from "#features/links/components/home-list.tsx";
+import { LinkList } from "#features/links/components/link-list.tsx";
+import { useLinkView } from "#features/links/components/link-view.ts";
 import { useAdjacentLinks } from "#features/links/components/use-adjacent-links.ts";
+import { useLinkActions } from "#features/links/components/use-link-actions.ts";
 import { ignoreShortcut } from "#lib/keyboard.ts";
 
-// Home: the list column, and the reader of the open link (`/links/$linkId`) as a child route, so the
-// list stays mounted, with its scroll and loaded pages, while links open and close. From lg up they sit
+// Home, Favorites and Archived: the list column, and the reader of the open link (`/links/$linkId`) as a
+// child route, so the list stays mounted, with its scroll and loaded pages, while links open and close. From lg up they sit
 // side by side; below lg the list is hidden while a link is open (DESIGN.md, Responsive). Focus mode
 // (`?focus=1`) hides the list too.
 //
 // Keys: `j` and `k` open the next and previous link (`j` opens the first when none is open).
-// The reader adds `Esc` and `⇧F`; the shell's `SearchMenu` owns `/`.
-export const Route = createFileRoute("/_authed/_home")({
-	component: Home
+// The reader adds `Esc`, `⇧F`, `f` and `e`; the shell's `SearchMenu` owns `/`.
+export const Route = createFileRoute("/_authed/_library")({
+	component: Library
 });
 
-function Home() {
+function Library() {
 	const { session } = Route.useRouteContext();
-	const linkId = useParams({ from: "/_authed/_home/links/$linkId", shouldThrow: false })?.linkId;
+	const linkId = useParams({ from: "/_authed/_library/links/$linkId", shouldThrow: false })?.linkId;
 	const focus = useSearch({ strict: false }).focus === 1;
+	const view = useLinkView();
 	const open = linkId !== undefined;
-	const adjacent = useAdjacentLinks({ userId: session.user.id, linkId, focus });
+	const adjacent = useAdjacentLinks({ userId: session.user.id, view, linkId, focus });
+	const { setFavorite, setArchived } = useLinkActions({
+		userId: session.user.id,
+		view,
+		openId: linkId,
+		leave: adjacent.leave
+	});
 
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
@@ -40,14 +49,21 @@ function Home() {
 
 	return (
 		<div className="flex min-h-0 flex-1">
+			{/* Keyed by user and list: another account, or another list, starts at the top. */}
 			<div
+				key={`${session.user.id} ${view}`}
 				className={cn(
 					"min-h-0 w-full flex-col overflow-y-auto lg:w-95 lg:shrink-0 lg:border-r lg:border-border-default",
 					focus ? "hidden" : open ? "hidden lg:flex" : "flex"
 				)}
 			>
-				{/* Keyed by user, so another account starts with its own list. */}
-				<HomeList key={session.user.id} userId={session.user.id} openId={linkId} />
+				<LinkList
+					userId={session.user.id}
+					view={view}
+					openId={linkId}
+					onFavorite={setFavorite}
+					onArchive={(link, archived) => void setArchived(link, archived)}
+				/>
 			</div>
 			<div className={cn("min-h-0 min-w-0 flex-1 flex-col", open ? "flex" : "hidden lg:flex")}>
 				<Outlet />

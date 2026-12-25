@@ -63,11 +63,15 @@ function AppSidebar({
 	readonly onSignOut: () => void;
 	readonly signingOut?: boolean;
 }) {
-	const pathname = useRouterState({ select: (state) => state.location.pathname });
+	const pathname = useRouterState({
+		// An open link belongs to the page whose list it was opened from (ADR 10).
+		select: ({ location }) =>
+			location.pathname.startsWith("/links/")
+				? `/${(location.search as { in?: string }).in ?? ""}`
+				: location.pathname
+	});
 	const { isMobile, setOpenMobile } = useSidebar();
-	// Home is also active while a link is open in it.
-	const isActive = (to: string) =>
-		to === "/" ? pathname === "/" || pathname.startsWith("/links/") : pathname === to;
+	const isActive = (to: string) => pathname === to;
 	const closeSheet = () => setOpenMobile(false);
 	return (
 		<Sidebar variant="inset" {...props}>

@@ -49,6 +49,8 @@ describe("saveLink", () => {
 					url: "https://example.com/",
 					title: null,
 					savedAt: "2026-12-07T10:00:00.000Z",
+					favoritedAt: null,
+					archivedAt: null,
 					status: "pending",
 					failure: null,
 					article: null

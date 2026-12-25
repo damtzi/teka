@@ -1,19 +1,36 @@
 import { cn } from "cn";
-import { CircleAlert, LoaderCircle, RefreshCw } from "lucide-react";
+import {
+	Archive,
+	CircleAlert,
+	Ellipsis,
+	ExternalLink,
+	Heart,
+	LoaderCircle,
+	RefreshCw
+} from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
 import { Button } from "#components/ui/button.tsx";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger
+} from "#components/ui/dropdown-menu.tsx";
 import { Item } from "#components/ui/item.tsx";
 import { Skeleton } from "#components/ui/skeleton.tsx";
 
 // A saved link in Home's list column, built on <Item> rendered as the router's <Link>: a source line
 // with the site's initial and the author, the title, a two-line excerpt and a meta line with the
-// reading time and the saved date. The link that is open in the reader is the one the router marks
-// `aria-current="page"`, and shows a fill. Paper: SavedItem (favorite and notes come with plan
-// stages 4 and 5).
+// reading time, the date and a heart on favorites. The link that is open in the reader is the one the router marks
+// `aria-current="page"`, and shows a fill. Paper: SavedItem (notes come with plan
+// stage 5).
 //
 // `status` (plan stage 3a): until the article is fetched, the meta line says so instead of the
 // excerpt and reading time. Failed and blocked rows show Retry, as a sibling of the link (a button
 // can't sit inside an <a>).
+//
+// Favorite and archive (plan stage 4) are siblings of the link too: two Buttons on hover or keyboard focus
+// with a mouse, and a `…` menu that is always there on phones and touch screens.
 function SavedItem({
 	render,
 	title,
@@ -26,6 +43,11 @@ function SavedItem({
 	statusText,
 	onRetry,
 	retrying = false,
+	favorite = false,
+	archived = false,
+	original,
+	onFavorite,
+	onArchive,
 	className
 }: {
 	/** The row's link, such as <Link to="/links/$linkId" params={{ linkId }} />. */
@@ -38,7 +60,7 @@ function SavedItem({
 	readonly excerpt?: string | null;
 	/** "32 min". */
 	readonly readingTime?: string | null;
-	/** Short and relative: "2h ago", "Yesterday", "Dec 12". */
+	/** Short and relative: "2h ago", "Yesterday", "Archived Dec 12". */
 	readonly savedAt: string;
 	readonly status?: "ready" | "pending" | "failed" | "blocked" | "too_large";
 	/** What the meta line says when not ready, such as "Fetching article…". */
@@ -46,17 +68,25 @@ function SavedItem({
 	/** Failed and blocked rows show Retry when this is set. */
 	readonly onRetry?: () => void;
 	readonly retrying?: boolean;
+	readonly favorite?: boolean;
+	readonly archived?: boolean;
+	/** The page's own address, for Open original in the menu. */
+	readonly original: string;
+	/** Adds to or removes from favorites. */
+	readonly onFavorite: () => void;
+	/** Archives, or moves back to Home when `archived`. */
+	readonly onArchive: () => void;
 	readonly className?: string;
 }) {
 	const ready = status === "ready";
 	const problem = status === "failed" || status === "blocked";
 	return (
-		<div role="listitem" className={cn("flex flex-col", className)}>
+		<div role="listitem" className={cn("group/row relative flex flex-col", className)}>
 			<Item
 				render={render}
-				className="flex-col flex-nowrap items-stretch gap-1.5 p-3 aria-[current=page]:bg-fill-subtle"
+				className="flex-col flex-nowrap items-stretch gap-1.5 p-3 group-hover/row:bg-fill-subtle aria-[current=page]:bg-fill-subtle"
 			>
-				<span className="flex min-w-0 items-center gap-1.5 text-xs text-content-secondary">
+				<span className="flex min-w-0 items-center gap-1.5 pr-8 text-xs text-content-secondary md:pointer-fine:pr-0 md:pointer-fine:group-hover/row:pr-15 md:pointer-fine:group-has-focus-visible/row:pr-15">
 					<SiteInitial site={site} />
 					<span className="shrink-0">{site}</span>
 					{author && (
@@ -88,8 +118,63 @@ function SavedItem({
 						</>
 					)}
 					<span>{savedAt}</span>
+					{favorite && (
+						<>
+							<span aria-hidden>·</span>
+							<Heart className="size-3" role="img" aria-label="Favorite" />
+						</>
+					)}
 				</span>
 			</Item>
+			<div className="absolute top-1.5 right-1.5 hidden gap-0.5 opacity-0 transition-opacity group-hover/row:opacity-100 group-has-focus-visible/row:opacity-100 md:pointer-fine:flex">
+				<Button
+					variant={favorite ? "secondary" : "ghost"}
+					size="icon-sm"
+					aria-label={`Favorite “${title}”`}
+					aria-pressed={favorite}
+					title={favorite ? "Remove from favorites" : "Add to favorites"}
+					onClick={onFavorite}
+				>
+					<Heart />
+				</Button>
+				<Button
+					variant={archived ? "secondary" : "ghost"}
+					size="icon-sm"
+					aria-label={`Archive “${title}”`}
+					aria-pressed={archived}
+					title={archived ? "Move to Home" : "Archive"}
+					onClick={onArchive}
+				>
+					<Archive />
+				</Button>
+			</div>
+			<div className="absolute top-0.5 right-0.5 flex md:pointer-fine:hidden">
+				<DropdownMenu>
+					<DropdownMenuTrigger
+						render={<Button variant="ghost" size="icon-lg" />}
+						aria-label={`More for “${title}”`}
+					>
+						<Ellipsis />
+					</DropdownMenuTrigger>
+					<DropdownMenuContent align="end" className="w-50">
+						<DropdownMenuItem className="h-9" onClick={onFavorite}>
+							<Heart />
+							{favorite ? "Remove from favorites" : "Add to favorites"}
+						</DropdownMenuItem>
+						<DropdownMenuItem className="h-9" onClick={onArchive}>
+							<Archive />
+							{archived ? "Move to Home" : "Archive"}
+						</DropdownMenuItem>
+						<DropdownMenuItem
+							className="h-9"
+							render={<a href={original} target="_blank" rel="noopener noreferrer" />}
+						>
+							<ExternalLink />
+							Open original
+						</DropdownMenuItem>
+					</DropdownMenuContent>
+				</DropdownMenu>
+			</div>
 			{problem && onRetry && (
 				<div className="flex px-3 pb-3">
 					<Button

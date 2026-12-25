@@ -27,7 +27,7 @@ export function SaveLink({ userId }: { readonly userId: string }) {
 			toast("Link saved");
 			// A new link goes on top, so the cursors of the pages after the first are stale: keep the
 			// first page only, and refetch it.
-			const { queryKey } = listLinksQuery(userId);
+			const { queryKey } = listLinksQuery(userId, "home");
 			queryClient.setQueryData(
 				queryKey,
 				(data) => data && { pages: data.pages.slice(0, 1), pageParams: data.pageParams.slice(0, 1) }

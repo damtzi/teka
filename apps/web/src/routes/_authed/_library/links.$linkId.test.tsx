@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { toast } from "sonner";
 import { afterEach, assert, beforeEach, it, vi } from "vitest";
 import { routeTree } from "../../../route-tree.gen.ts";
 
@@ -13,6 +14,8 @@ const links = [
 		url: "https://www.inkandswitch.com/local-first/",
 		title: "Local-first software",
 		savedAt: "2026-12-22T10:00:00.000Z",
+		favoritedAt: null,
+		archivedAt: null,
 		status: "ready",
 		failure: null,
 		article: {
@@ -31,6 +34,8 @@ const links = [
 		url: "https://developers.cloudflare.com/d1/",
 		title: "Cloudflare D1 docs",
 		savedAt: "2026-12-21T10:00:00.000Z",
+		favoritedAt: null,
+		archivedAt: null,
 		status: "blocked",
 		failure: "refused",
 		article: null
@@ -44,9 +49,16 @@ const content = {
 };
 
 let requests: Array<string> = [];
+// What the user changed on a link (PATCH), kept by the fake Worker. `down` makes a change fail.
+let changed: Record<string, { favoritedAt?: string | null; archivedAt?: string | null }> = {};
+let down = false;
+const date = (on: boolean) => (on ? "2026-12-24T10:00:00.000Z" : null);
+const stored = () => links.map((link) => ({ ...link, ...changed[link.id] }));
 
 beforeEach(() => {
 	requests = [];
+	changed = {};
+	down = false;
 	// jsdom doesn't scroll.
 	Element.prototype.scrollIntoView = () => {};
 	// jsdom has no matchMedia: every query fails, so this is a phone-sized window.
@@ -69,16 +81,32 @@ beforeEach(() => {
 		if (url.pathname === "/api/auth/get-session") {
 			return Response.json({ user: { id: "user-1", email: "ada@example.com", name: "Ada" } });
 		}
-		if (url.pathname === "/api/links") {
-			return Response.json({ links, nextCursor: null });
+		const view = url.pathname.match(/^\/api\/links(\/favorites|\/archived)?$/);
+		if (view) {
+			const inView = stored().filter((link) =>
+				view[1] === "/favorites"
+					? link.favoritedAt !== null
+					: (link.archivedAt !== null) === (view[1] === "/archived")
+			);
+			return Response.json({ links: inView, nextCursor: null });
 		}
 		const id = url.pathname.match(/^\/api\/links\/(.+)$/)?.[1];
-		const link = links.find((candidate) => candidate.id === id);
+		if (method === "PATCH") {
+			if (down) return new Response("Down", { status: 503 });
+			const body = await new Request(input, init).json();
+			changed[id!] = {
+				...changed[id!],
+				...("favorited" in body && { favoritedAt: date(body.favorited) }),
+				...("archived" in body && { archivedAt: date(body.archived) })
+			};
+		}
+		const link = stored().find((candidate) => candidate.id === id);
 		return link ? Response.json(link) : Response.json({ _tag: "LinkNotFound" }, { status: 404 });
 	});
 });
 
 afterEach(() => {
+	toast.dismiss();
 	cleanup();
 	vi.unstubAllGlobals();
 });
@@ -166,4 +194,75 @@ it("shows why a blocked link has no article, and retries it", async () => {
 	await screen.findByText("developers.cloudflare.com blocked fetching");
 	await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Retry" })));
 	assert.include(requests, `POST /api/links/${links[1]!.id}/fetch`);
+});
+
+const press = (key: string) => act(async () => void fireEvent.keyDown(window, { key }));
+const row = (name: string) => screen.queryByRole("link", { name: new RegExp(name) });
+
+it("archives with e, moves to the next link, and undoes it", async () => {
+	const router = await open(`/links/${links[0]!.id}`);
+	await screen.findByRole("heading", { name: "Local-first software" });
+	await screen.findByText("Cloudflare D1 docs");
+	await press("e");
+	await screen.findByRole("heading", { name: "Cloudflare D1 docs" });
+	assert.strictEqual(router.state.location.pathname, `/links/${links[1]!.id}`);
+	await vi.waitFor(() => assert.isNull(row("Local-first software")));
+
+	fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+	await vi.waitFor(() => assert.isNotNull(row("Local-first software")));
+	await vi.waitFor(() => assert.isNull(changed[links[0]!.id]!.archivedAt));
+	// Undo doesn't move the reader.
+	assert.strictEqual(router.state.location.pathname, `/links/${links[1]!.id}`);
+});
+
+it("goes to the previous link after archiving the last, then to the empty list", async () => {
+	const router = await open(`/links/${links[1]!.id}`);
+	await screen.findByRole("heading", { name: "Cloudflare D1 docs" });
+	await screen.findByText("Local-first software");
+	await press("e");
+	await screen.findByRole("heading", { name: "Local-first software" });
+	await vi.waitFor(() => assert.isNull(row("Cloudflare D1 docs")));
+	await press("e");
+	await screen.findByText("No links yet");
+	assert.strictEqual(router.state.location.pathname, "/");
+});
+
+it("puts the link back when archiving fails, and says so", async () => {
+	down = true;
+	await open(`/links/${links[0]!.id}`);
+	await screen.findByRole("heading", { name: "Local-first software" });
+	await screen.findByText("Cloudflare D1 docs");
+	await press("e");
+	await screen.findByText("Couldn’t archive. Try again.");
+	assert.isNotNull(row("Local-first software"));
+	assert.isNull(screen.queryByRole("button", { name: "Undo" }));
+});
+
+it("favorites with f, and shows the link in Favorites", async () => {
+	const router = await open(`/links/${links[0]!.id}`);
+	await screen.findByRole("heading", { name: "Local-first software" });
+	await press("f");
+	await vi.waitFor(() => assert.isNotNull(changed[links[0]!.id]?.favoritedAt));
+	await screen.findByRole("button", { name: "Favorite", pressed: true });
+
+	await act(() => router.navigate({ to: "/favorites" }));
+	await screen.findByRole("heading", { name: "Favorites" });
+	await vi.waitFor(() => assert.isNotNull(row("Local-first software")));
+	assert.isNull(row("Cloudflare D1 docs"));
+});
+
+it("keeps the list a link was opened from in the address", async () => {
+	changed[links[0]!.id] = { favoritedAt: "2026-12-24T10:00:00.000Z" };
+	const router = await open("/favorites");
+	fireEvent.click(await screen.findByRole("link", { name: /Local-first software/ }));
+	await screen.findByRole("button", { name: "Focus mode" });
+	assert.deepStrictEqual(router.state.location.search, { in: "favorites" });
+
+	// Archiving keeps it open: it stays in Favorites.
+	await press("e");
+	await screen.findByText(/^Archived .+ at /);
+	assert.strictEqual(router.state.location.pathname, `/links/${links[0]!.id}`);
+
+	await press("Escape");
+	await vi.waitFor(() => assert.strictEqual(router.state.location.pathname, "/favorites"));
 });

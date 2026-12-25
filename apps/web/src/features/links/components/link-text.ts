@@ -1,5 +1,7 @@
-import type { FetchFailure, Link } from "@teka/domain";
+import type { FetchFailure, Link, LinkView } from "@teka/domain";
 import { DateTime } from "effect";
+import { dateIn } from "#features/links/api/place-link.ts";
+import { shortSavedAt } from "#lib/dates.ts";
 
 // How a link reads in the list and the reader.
 
@@ -16,6 +18,21 @@ export const addressOf = (link: Link) => {
 export const titleOf = (link: Link) => link.title ?? link.article?.title ?? addressOf(link);
 
 export const savedDateOf = (link: Link) => DateTime.toDate(link.savedAt);
+
+// The date a list sorts and groups a link by: saved, favorited or archived.
+export const dateOf = (view: LinkView, link: Link) =>
+	DateTime.toDate(dateIn(view, link) ?? link.savedAt);
+
+// "Today at 13:02" → "today at 13:02", after a verb. Month names keep their capital.
+export const lowerFirst = (text: string) =>
+	/^(Today|Yesterday|Just now)/.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text;
+
+// The row's date: "2h ago" on Home, "Favorited 2h ago" and "Archived Dec 15" in the other lists.
+export const rowDateOf = (view: LinkView, link: Link, now: Date) => {
+	const date = shortSavedAt(dateOf(view, link), now);
+	if (view === "home") return date;
+	return `${view === "favorites" ? "Favorited" : "Archived"} ${lowerFirst(date)}`;
+};
 
 // "32 min"; the reader adds "read".
 export const readingTimeOf = (link: Link) =>
