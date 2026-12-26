@@ -1,9 +1,10 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as SQL from "@alchemy.run/cloudflare/D1/SQL";
-import { livePath } from "@teka/api";
+import { AccountDeleted, LiveMessage, livePath } from "@teka/api";
 import { RuntimeContext } from "alchemy";
-import { Duration, Effect, Layer, Option, Stream } from "effect";
+import { Duration, Effect, Layer, Option, Schema, Stream } from "effect";
 import { FetchHttpClient, HttpRouter, HttpServerRequest } from "effect/http";
+import { deleteAccount } from "./DeleteAccount.ts";
 import { Auth } from "./Auth.ts";
 import { Database } from "./Database.ts";
 import { decodeMessage, fetchLink, giveUp } from "./FetchLinks.ts";
@@ -110,6 +111,13 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
 			fetch: Effect.gen(function* () {
 				const request = yield* HttpServerRequest.HttpServerRequest;
 				const pathname = request.url.split("?")[0];
+				if (pathname === "/api/auth/delete-user") {
+					return yield* deleteAccount(auth.getSession(), auth.fetch, (userId) =>
+						liveObjects
+							.getByName(userId)
+							.close(Schema.encodeSync(LiveMessage)(new AccountDeleted()))
+					);
+				}
 				if (pathname === "/api/auth" || pathname?.startsWith("/api/auth/")) {
 					return yield* auth.fetch;
 				}

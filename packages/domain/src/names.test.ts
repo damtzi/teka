@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { Option, Schema } from "effect";
 import { folderNameKey, FolderName, folderNameMaxLength } from "./Folder.ts";
 import { TagName, tagNameMaxLength } from "./Tag.ts";
+import { UserName, userNameMaxLength } from "./User.ts";
 
 const tag = Schema.decodeUnknownOption(TagName);
 const folder = Schema.decodeUnknownOption(FolderName);
@@ -35,5 +36,17 @@ describe("FolderName", () => {
 
 	it("compares names without case", () => {
 		assert.strictEqual(folderNameKey("Über Design"), folderNameKey(" über  design"));
+	});
+});
+
+describe("UserName", () => {
+	const user = Schema.decodeUnknownOption(UserName);
+
+	it("keeps the name as typed, on one line", () => {
+		assert.strictEqual(Option.getOrNull(user("  Ada \n Lovelace ")), "Ada Lovelace");
+	});
+
+	it.each(["", "  ", "a".repeat(userNameMaxLength + 1)])("refuses %j", (input) => {
+		assert.isTrue(Option.isNone(user(input)));
 	});
 });

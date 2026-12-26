@@ -12,6 +12,8 @@ import { Effect } from "effect";
 interface LiveUpdatesShape {
 	/** Sends an encoded `LiveEvent` to every open tab. Returns how many tabs it reached. */
 	readonly broadcast: (message: string) => Effect.Effect<number, never, RuntimeContext>;
+	/** Sends a last message and closes every socket: the user was deleted (ADR 14). */
+	readonly close: (message: string) => Effect.Effect<void, never, RuntimeContext>;
 }
 
 export class LiveUpdatesObject extends Cloudflare.DurableObject<
@@ -50,6 +52,15 @@ export const LiveUpdatesObjectLive = LiveUpdatesObject.make(
 							yield* socket.send(message).pipe(Effect.catchDefect(() => Effect.void));
 						}
 						return sockets.length;
+					}),
+				close: (message: string) =>
+					Effect.gen(function* () {
+						for (const socket of yield* state.getWebSockets()) {
+							yield* socket.send(message).pipe(
+								Effect.andThen(socket.close(1000, "Account deleted")),
+								Effect.catchDefect(() => Effect.void)
+							);
+						}
 					}),
 				// Tabs send nothing but pings, answered above.
 				webSocketMessage: () => Effect.void,

@@ -26,7 +26,16 @@ export class TagChanged extends Schema.TaggedClass<TagChanged>()("TagChanged", {
 	id: TagId
 }) {}
 
-export const LiveEvent = Schema.Union([LinkChanged, NoteChanged, FolderChanged, TagChanged]);
+/** The account was deleted, and the server closes the socket after this (ADR 14). */
+export class AccountDeleted extends Schema.TaggedClass<AccountDeleted>()("AccountDeleted", {}) {}
+
+export const LiveEvent = Schema.Union([
+	LinkChanged,
+	NoteChanged,
+	FolderChanged,
+	TagChanged,
+	AccountDeleted
+]);
 export type LiveEvent = typeof LiveEvent.Type;
 
 /** A message on the socket: JSON text. */
