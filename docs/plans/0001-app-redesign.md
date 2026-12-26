@@ -108,8 +108,22 @@ Learning focus: join tables and counts in SQL, D1 batches for multi-statement wr
 
 ### 7. Search and settings
 
-- Search: the command menu searches titles, URLs, notes, folders and tags. Start with SQL `LIKE`; consider SQLite FTS5 (D1 supports it) once articles are stored.
-- Settings: profile name (email read-only, see ADR 3), the two reading switches, the shortcuts list, export as JSON, sign out. Delete account waits for a confirmation-dialog design.
+#### 7a. Search
+
+ADR 13: SQLite FTS5 with trigrams, kept up to date by triggers, and `GET /search?q=`.
+
+- The search menu finds links (title, address, site, author, excerpt) and notes on the server, from three characters, and folders and tags in the browser from the first.
+- Folders and tags come first, then links, then notes, with the matches marked. Archived links say so.
+- A link opens beside Home, or beside Archived when it is archived. A note opens on its link, highlighted.
+- Article bodies are not searched. They can become a third index later.
+
+Done when: a title, part of an address, an author, a note, a tag and a folder are found; `"`, `c++` and `AND` are safe; a rename or delete shows in the next search; the keyboard works throughout; all checks pass at 390, 768 and 1440 px, light and dark.
+
+Learning focus: full-text indexes, tokenizers, triggers, ranking, escaping a query language.
+
+#### 7b. Settings
+
+- Profile name (email read-only, see ADR 3), the two reading switches, the shortcuts list, export as JSON, sign out, and delete account with the `ConfirmDialog`.
 
 ## Across all stages
 
