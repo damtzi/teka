@@ -95,7 +95,14 @@ Learning focus: one-to-many relations, nested and top-level resources, counting 
 
 ### 6. Folders and tags
 
-ADR 7: `folders`, `tags`, `link_tags`, `links.folder_id`. Sidebar groups with counts, create from `+` (inline name field), rename and delete from the list header's `…` menu, the "Move to folder" menu in the details panel and the folder picker in the save popover, tags as badges with "+ Add" (type to find or create). Folder and tag pages are the list with a filter.
+ADR 7: `folders`, `tags`, `link_tags`, `links.folder_id`. ADR 12: `/folders` and `/tags` with their lists of links, name rules, and tagging in one call.
+
+- Sidebar groups with counts, alphabetical. `+` creates a folder or tag with an inline name field; rename and delete are in the list header's `…` menu. Deleting asks first.
+- Folder and tag pages are lists like Home, with archived links among the others, marked "Archived". Favorites marks them too.
+- The details start with the folder and the tags. One picker for both: type to find, or create. In a popover from `md`, in the sheet on phones.
+- The save form has a folder picker, and starts with the folder being viewed.
+
+Done when: create, rename, delete, move, tag and untag work from the panel and the sheet; counts follow; a failed change rolls back; another tab sees the change; all checks pass at 390, 768 and 1440 px, light and dark.
 
 Learning focus: join tables and counts in SQL, D1 batches for multi-statement writes.
 
