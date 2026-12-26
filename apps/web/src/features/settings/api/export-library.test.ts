@@ -119,21 +119,21 @@ const collect = (respond: (url: URL) => Response, progress: Array<number> = []) 
 	);
 };
 
+const answers = (url: URL) => {
+	if (url.pathname === "/api/notes") return Response.json({ notes: [], nextCursor: null });
+	if (url.pathname === "/api/links/archived") {
+		return Response.json({ links: [json(3)], nextCursor: null });
+	}
+	if (url.pathname === "/api/links") {
+		return url.searchParams.get("cursor") === "more"
+			? Response.json({ links: [json(2)], nextCursor: null })
+			: Response.json({ links: [json(1)], nextCursor: "more" });
+	}
+	return Response.json([]);
+};
+
 describe("collectLibrary", () => {
 	afterEach(() => void vi.unstubAllGlobals());
-
-	const answers = (url: URL) => {
-		if (url.pathname === "/api/notes") return Response.json({ notes: [], nextCursor: null });
-		if (url.pathname === "/api/links/archived") {
-			return Response.json({ links: [json(3)], nextCursor: null });
-		}
-		if (url.pathname === "/api/links") {
-			return url.searchParams.get("cursor") === "more"
-				? Response.json({ links: [json(2)], nextCursor: null })
-				: Response.json({ links: [json(1)], nextCursor: "more" });
-		}
-		return Response.json([]);
-	};
 
 	it("reads every page, archived links too", async () => {
 		const progress: Array<number> = [];
