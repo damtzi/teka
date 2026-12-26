@@ -59,7 +59,7 @@ const bob = UserId.make("bob");
 const save = (userId: UserId, url: string, title: string | null = null) =>
 	Effect.gen(function* () {
 		const links = yield* Links;
-		return yield* links.save({ userId, url: new URL(url), title });
+		return yield* links.save({ userId, url: new URL(url), title, folderId: null });
 	});
 
 const list = (userId: UserId, cursor: string | null, limit: number, view: LinkView = "home") =>

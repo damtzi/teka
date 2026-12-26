@@ -6,6 +6,10 @@ import {
 	AlreadyFetching,
 	ArticleContent,
 	ContentNotReady,
+	Folder,
+	FolderId,
+	FolderNameTaken,
+	FolderNotFound,
 	InvalidCursor,
 	Link,
 	LinkAlreadySaved,
@@ -17,6 +21,10 @@ import {
 	NoteLink,
 	noteMaxLength,
 	NoteNotFound,
+	Tag,
+	TagId,
+	TagNameTaken,
+	TagNotFound,
 	UserId
 } from "@teka/domain";
 import { Api } from "./Api.ts";
@@ -32,7 +40,9 @@ const pending = {
 	status: "pending",
 	failure: null,
 	article: null,
-	noteCount: 0
+	noteCount: 0,
+	folderId: null,
+	tagIds: []
 } as const;
 
 const LinksHandlers = HttpApiBuilder.group(Api, "links", (handlers) =>
@@ -80,6 +90,20 @@ const LinksHandlers = HttpApiBuilder.group(Api, "links", (handlers) =>
 						})
 					)
 				: Effect.fail(new LinkNotFound()),
+		tag: ({ params, payload }) =>
+			params.id === linkId
+				? Effect.succeed(
+						new Link({
+							id: params.id,
+							url: new URL("https://example.com/a"),
+							// Says which name arrived.
+							title: payload.name,
+							savedAt: DateTime.makeUnsafe("2026-12-07T10:00:00.000Z"),
+							...pending
+						})
+					)
+				: Effect.fail(new LinkNotFound()),
+		untag: () => Effect.fail(new LinkNotFound()),
 		content: ({ params }) =>
 			params.id === linkId
 				? Effect.succeed(new ArticleContent({ kind: "article", html: "<p>Hi</p>" }))
@@ -137,6 +161,40 @@ const NotesHandlers = HttpApiBuilder.group(Api, "notes", (handlers) =>
 	})
 );
 
+const FoldersHandlers = HttpApiBuilder.group(Api, "folders", (handlers) =>
+	handlers.handleAll({
+		list: () => Effect.succeed([]),
+		create: ({ payload }) =>
+			payload.name === "Taken"
+				? Effect.fail(new FolderNameTaken())
+				: Effect.succeed(
+						new Folder({ id: FolderId.make(linkId), name: payload.name, linkCount: 0 })
+					),
+		rename: () => Effect.fail(new FolderNotFound()),
+		remove: () => Effect.void,
+		links: ({ params }) =>
+			params.id === linkId
+				? Effect.succeed({ links: [], nextCursor: null })
+				: Effect.fail(new FolderNotFound())
+	})
+);
+
+const TagsHandlers = HttpApiBuilder.group(Api, "tags", (handlers) =>
+	handlers.handleAll({
+		list: () => Effect.succeed([]),
+		create: ({ payload }) =>
+			payload.name === "taken"
+				? Effect.fail(new TagNameTaken())
+				: Effect.succeed(new Tag({ id: TagId.make(linkId), name: payload.name, linkCount: 0 })),
+		rename: () => Effect.fail(new TagNotFound()),
+		remove: () => Effect.void,
+		links: ({ params }) =>
+			params.id === linkId
+				? Effect.succeed({ links: [], nextCursor: null })
+				: Effect.fail(new TagNotFound())
+	})
+);
+
 // Stand-in for the better-auth middleware: a request is signed in when it has a cookie.
 const AuthenticationTest = Layer.succeed(Authentication, (httpEffect) =>
 	Effect.gen(function* () {
@@ -151,7 +209,7 @@ const AuthenticationTest = Layer.succeed(Authentication, (httpEffect) =>
 const { handler, dispose } = HttpRouter.toWebHandler(
 	HttpApiBuilder.layer(Api).pipe(
 		Layer.provide(
-			Layer.mergeAll(LinksHandlers, NotesHandlers).pipe(
+			Layer.mergeAll(LinksHandlers, NotesHandlers, FoldersHandlers, TagsHandlers).pipe(
 				Layer.provideMerge([AuthenticationTest, HttpApiMiddleware.layerProblemDetails()])
 			)
 		),
@@ -384,5 +442,55 @@ describe("/api/notes", () => {
 	it("returns 401 without a session", async () => {
 		const response = await request("GET", "/api/notes", undefined, false);
 		assert.strictEqual(response.status, 401);
+	});
+});
+
+describe("POST /api/links/:id/tags", () => {
+	it("lowercases the name before anything else sees it", async () => {
+		const response = await request("POST", `/api/links/${linkId}/tags`, { name: " #Über " });
+		assert.strictEqual(response.status, 200);
+		assert.strictEqual((await response.json()).title, "über");
+	});
+
+	it("returns a 400 problem for an empty name, and 404 for a missing link", async () => {
+		const empty = await request("POST", `/api/links/${linkId}/tags`, { name: "#" });
+		assert.strictEqual(empty.status, 400);
+		const missing = await request("POST", `/api/links/${pendingId}/tags`, { name: "sync" });
+		assert.strictEqual(missing.status, 404);
+	});
+});
+
+describe.each([
+	["folders", "Folder", "Taken", "Design"],
+	["tags", "Tag", "taken", "design"]
+])("/api/%s", (group, kind, taken, stored) => {
+	it("creates one, and returns 409 for a name that is taken", async () => {
+		const created = await request("POST", `/api/${group}`, { name: " Design " });
+		assert.strictEqual(created.status, 201);
+		assert.deepStrictEqual(await created.json(), {
+			_tag: kind,
+			id: linkId,
+			name: stored,
+			linkCount: 0
+		});
+		const conflict = await request("POST", `/api/${group}`, { name: taken });
+		assert.strictEqual(conflict.status, 409);
+		assert.deepStrictEqual(await conflict.json(), { _tag: `${kind}NameTaken` });
+	});
+
+	it("lists its links, and returns 404 for a missing one", async () => {
+		const found = await request("GET", `/api/${group}/${linkId}/links?limit=50`);
+		assert.deepStrictEqual(await found.json(), { links: [], nextCursor: null });
+		const missing = await request("GET", `/api/${group}/${pendingId}/links`);
+		assert.strictEqual(missing.status, 404);
+		const renamed = await request("PATCH", `/api/${group}/${pendingId}`, { name: "New" });
+		assert.strictEqual(renamed.status, 404);
+	});
+
+	it("returns 204 for a delete, and 401 without a session", async () => {
+		const deleted = await request("DELETE", `/api/${group}/${linkId}`);
+		assert.strictEqual(deleted.status, 204);
+		const signedOut = await request("GET", `/api/${group}`, undefined, false);
+		assert.strictEqual(signedOut.status, 401);
 	});
 });

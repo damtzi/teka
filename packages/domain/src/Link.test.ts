@@ -15,7 +15,9 @@ const encodedLink = {
 	status: "pending",
 	failure: null,
 	article: null,
-	noteCount: 0
+	noteCount: 0,
+	folderId: null,
+	tagIds: []
 };
 
 const decodeTitle = (title: string) => decodeLink({ ...encodedLink, title }).title;

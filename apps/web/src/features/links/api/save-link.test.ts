@@ -55,7 +55,9 @@ describe("saveLink", () => {
 					status: "pending",
 					failure: null,
 					article: null,
-					noteCount: 0
+					noteCount: 0,
+					folderId: null,
+					tagIds: []
 				})
 			);
 			assert.strictEqual(error, undefined);

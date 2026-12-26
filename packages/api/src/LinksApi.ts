@@ -4,6 +4,8 @@ import {
 	AlreadyFetching,
 	ArticleContent,
 	ContentNotReady,
+	FolderId,
+	FolderNotFound,
 	InvalidCursor,
 	Link,
 	LinkAlreadySaved,
@@ -12,16 +14,19 @@ import {
 	LinkNotFound,
 	LinksPage,
 	LinkTitle,
-	LinkUrl
+	LinkUrl,
+	TagId,
+	TagName
 } from "@teka/domain";
 import { Authentication } from "./Authentication.ts";
 
 // The lists share their parameters, response and error. A cursor works only on the list it came from.
+export const pageQuery = {
+	cursor: Schema.optionalKey(Schema.String),
+	limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })))
+};
 const page = {
-	query: {
-		cursor: Schema.optionalKey(Schema.String),
-		limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })))
-	},
+	query: pageQuery,
 	success: LinksPage,
 	error: InvalidCursor.pipe(HttpApiSchema.status(400))
 };
@@ -31,10 +36,14 @@ export class LinksApi extends HttpApiGroup.make("links")
 		HttpApiEndpoint.post("save", "/", {
 			payload: Schema.Struct({
 				url: LinkUrl,
-				title: Schema.optionalKey(LinkTitle)
+				title: Schema.optionalKey(LinkTitle),
+				folderId: Schema.optionalKey(Schema.NullOr(FolderId))
 			}),
 			success: Link.pipe(HttpApiSchema.status(201)),
-			error: LinkAlreadySaved.pipe(HttpApiSchema.status(409))
+			error: [
+				LinkAlreadySaved.pipe(HttpApiSchema.status(409)),
+				FolderNotFound.pipe(HttpApiSchema.status(404))
+			]
 		}),
 		// Home: the links that are not archived.
 		HttpApiEndpoint.get("list", "/", page),
@@ -46,10 +55,25 @@ export class LinksApi extends HttpApiGroup.make("links")
 			success: Link,
 			error: LinkNotFound.pipe(HttpApiSchema.status(404))
 		}),
-		// Favorite, archive, or undo either (ADR 10). The server sets the dates.
+		// Favorite, archive, undo either, or move to a folder (ADR 10). The server sets the dates.
 		HttpApiEndpoint.patch("update", "/:id", {
 			params: { id: LinkId },
 			payload: LinkChanges,
+			success: Link,
+			error: [
+				LinkNotFound.pipe(HttpApiSchema.status(404)),
+				FolderNotFound.pipe(HttpApiSchema.status(404))
+			]
+		}),
+		// By name: creates the tag if there is none (ADR 12).
+		HttpApiEndpoint.post("tag", "/:id/tags", {
+			params: { id: LinkId },
+			payload: Schema.Struct({ name: TagName }),
+			success: Link,
+			error: LinkNotFound.pipe(HttpApiSchema.status(404))
+		}),
+		HttpApiEndpoint.delete("untag", "/:id/tags/:tagId", {
+			params: { id: LinkId, tagId: TagId },
 			success: Link,
 			error: LinkNotFound.pipe(HttpApiSchema.status(404))
 		}),

@@ -24,6 +24,8 @@ const link = (n: number, dates: Partial<Pick<Link, "favoritedAt" | "archivedAt">
 		failure: null,
 		article: null,
 		noteCount: 0,
+		folderId: null,
+		tagIds: [],
 		...dates
 	});
 

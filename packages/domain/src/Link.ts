@@ -1,4 +1,6 @@
 import { Schema, SchemaTransformation } from "effect";
+import { FolderId } from "./Folder.ts";
+import { TagId } from "./Tag.ts";
 
 export const UserId = Schema.String.pipe(Schema.brand("UserId"));
 export type UserId = typeof UserId.Type;
@@ -71,7 +73,11 @@ export class Link extends Schema.TaggedClass<Link>()("Link", {
 	/** Set when `status` is `ready`. */
 	article: Schema.NullOr(ArticleSummary),
 	/** How many notes the user wrote on it. */
-	noteCount: Schema.Int
+	noteCount: Schema.Int,
+	/** The folder it is in, or `null`. Ids only: the names come with the folders (ADR 12). */
+	folderId: Schema.NullOr(FolderId),
+	/** Its tags, in no particular order. */
+	tagIds: Schema.Array(TagId)
 }) {}
 
 // A link's cleaned article: sanitized HTML (ADR 8).

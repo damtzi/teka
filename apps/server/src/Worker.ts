@@ -8,6 +8,7 @@ import { Auth } from "./Auth.ts";
 import { Database } from "./Database.ts";
 import { decodeMessage, fetchLink, giveUp } from "./FetchLinks.ts";
 import { FetchQueue } from "./FetchQueue.ts";
+import { FoldersD1 } from "./FoldersD1.ts";
 import { ApiLive } from "./Http.ts";
 import { LinkContentStore } from "./LinkContentStore.ts";
 import { LinksD1 } from "./LinksD1.ts";
@@ -16,6 +17,7 @@ import { LiveUpdates } from "./LiveUpdates.ts";
 import { LiveUpdatesObject, LiveUpdatesObjectLive } from "./LiveUpdatesObject.ts";
 import { NotesD1 } from "./NotesD1.ts";
 import { FetchLinksDeadLetters, FetchLinksQueue } from "./Queues.ts";
+import { TagsD1 } from "./TagsD1.ts";
 
 export default class Worker extends Cloudflare.Worker<Worker>()(
 	"Worker",
@@ -64,7 +66,9 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
 		const api = yield* HttpRouter.toHttpEffect(
 			ApiLive.pipe(
 				Layer.provide(
-					Layer.mergeAll(LinksD1, NotesD1).pipe(Layer.provide([Sql, Store, Queue, Live]))
+					Layer.mergeAll(LinksD1, NotesD1, FoldersD1, TagsD1).pipe(
+						Layer.provide([Sql, Store, Queue, Live])
+					)
 				),
 				Layer.provide(Layer.succeed(Auth, auth))
 			)

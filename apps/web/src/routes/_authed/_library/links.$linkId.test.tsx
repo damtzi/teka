@@ -28,7 +28,9 @@ const links = [
 			excerpt: "You own your data, in spite of the cloud.",
 			readingMinutes: 32
 		},
-		noteCount: 0
+		noteCount: 0,
+		folderId: null,
+		tagIds: []
 	},
 	{
 		_tag: "Link",
@@ -41,7 +43,9 @@ const links = [
 		status: "blocked",
 		failure: "refused",
 		article: null,
-		noteCount: 0
+		noteCount: 0,
+		folderId: null,
+		tagIds: []
 	}
 ];
 

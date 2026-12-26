@@ -43,7 +43,7 @@ const noteId = (n: number) => NoteId.make(`019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d0${
 
 const saveLink = (userId: UserId, path: string, title: string | null = null) =>
 	Links.use((links) =>
-		links.save({ userId, url: new URL(`https://example.com/${path}`), title })
+		links.save({ userId, url: new URL(`https://example.com/${path}`), title, folderId: null })
 	).pipe(Effect.map((link) => link.id));
 
 const add = (userId: UserId, linkId: LinkId, n: number, more: Partial<NewNote> = {}) =>

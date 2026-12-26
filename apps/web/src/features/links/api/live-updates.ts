@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { livePath, LiveMessage, livePing, livePong, NoteChanged } from "@teka/api";
+import { LinkChanged, livePath, LiveMessage, livePing, livePong, NoteChanged } from "@teka/api";
 import type { LinkId } from "@teka/domain";
 import { Option, Schema } from "effect";
 import { isRemovingNote } from "#features/notes/api/change-note.ts";
@@ -33,6 +33,10 @@ export const applyLiveMessage = (queryClient: QueryClient, userId: string, data:
 			!isUpdating(queryClient, userId) &&
 				queryClient.invalidateQueries({ queryKey: linkListsKey(userId) })
 		]);
+	}
+	if (!(event.value instanceof LinkChanged)) {
+		// A folder or tag: its links changed with it.
+		return queryClient.invalidateQueries({ queryKey: ["links", userId] });
 	}
 	const { id } = event.value;
 	// While this tab's own favorite or archive change is on its way, a refetch could bring back rows
