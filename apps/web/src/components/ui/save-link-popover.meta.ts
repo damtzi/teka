@@ -14,6 +14,6 @@ export const saveLinkPopoverMeta = {
 	// `action` goes next to Save when the error has a way out, such as opening the link it found.
 	// layout="sheet" below md (a bottom sheet with the same form), with the "+" icon Button as trigger.
 	example:
-		'<SaveLinkPopover trigger={<Button size="sm"><Plus data-icon="inline-start" />Save link</Button>} open={open} onOpenChange={setOpen} url={url} onUrlChange={setUrl} saving={save.isPending} error={message} onSubmit={() => save.mutate(url)} />',
+		'<SaveLinkPopover trigger={<Button size="sm"><Plus data-icon="inline-start" />Save link</Button>} open={open} onOpenChange={setOpen} url={url} onUrlChange={setUrl} saving={save.isPending} error={message} folder="No folder" folderPicker={({ sheet, close }) => <FolderPicker userId={userId} sheet={sheet} selected={null} onPick={setFolder} onDone={close} />} onSubmit={() => save.mutate(url)} />',
 	allowedStyles: layoutStyles
 } as const satisfies ComponentMeta;

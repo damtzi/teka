@@ -2,7 +2,7 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { LinkId, NoteId } from "@teka/domain";
 import { Option, Predicate, Schema } from "effect";
 import { getLinkQuery } from "#features/links/api/get-link.ts";
-import { linkSearch, type LinkSearch } from "#features/links/components/link-view.ts";
+import { linkSearch, type LinkSearch, viewOf } from "#features/links/components/link-view.ts";
 import {
 	LinkNotFoundView,
 	LinkUnavailableView,
@@ -15,7 +15,7 @@ import {
 //
 // - `params.parse` checks the id with the same `LinkId` schema as the API. A malformed id is "not
 //   found" at once, with no request.
-// - `validateSearch` reads focus mode from `?focus=1`, the list beside it from `?in=` (ADR 10) and the
+// - `validateSearch` reads focus mode from `?focus=1`, the list beside it from `?in=` (ADR 10, ADR 12) and the
 //   highlighted note from `?note=` (ADR 11), so a reload or a shared address keeps them.
 // - The loader fetches the link, or reuses it from the list's cache. The API's 404 becomes the
 //   router's `notFound()`, which renders `notFoundComponent` in the reader pane.
@@ -30,15 +30,10 @@ export const Route = createFileRoute("/_authed/_library/links/$linkId")({
 	},
 	// Anything else is dropped rather than shown as an error.
 	validateSearch: (search: Record<string, unknown>): LinkSearch =>
-		linkSearch(
-			search.in === "favorites" || search.in === "archived" || search.in === "notes"
-				? search.in
-				: "home",
-			{
-				focus: search.focus === 1,
-				note: Option.getOrUndefined(Schema.decodeUnknownOption(NoteId)(search.note))
-			}
-		),
+		linkSearch(viewOf(search.in), {
+			focus: search.focus === 1,
+			note: Option.getOrUndefined(Schema.decodeUnknownOption(NoteId)(search.note))
+		}),
 	loader: async ({ context: { queryClient, session }, params }) => {
 		try {
 			await queryClient.ensureQueryData(getLinkQuery(queryClient, session.user.id, params.linkId));

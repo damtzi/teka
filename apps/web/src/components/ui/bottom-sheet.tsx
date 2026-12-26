@@ -1,4 +1,4 @@
-import { XIcon } from "lucide-react";
+import { ArrowLeft, XIcon } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
 import { Button } from "#components/ui/button.tsx";
 import {
@@ -21,6 +21,7 @@ function BottomSheet({
 	count,
 	description,
 	showClose = false,
+	onBack,
 	children
 }: {
 	readonly open: boolean;
@@ -33,6 +34,8 @@ function BottomSheet({
 	readonly description?: string;
 	/** A close Button next to the title. Sheets with a form close with Esc or the scrim. */
 	readonly showClose?: boolean;
+	/** Shows a back arrow before the title, while the sheet shows a picker in place of its content. */
+	readonly onBack?: (() => void) | undefined;
 	readonly children: ReactNode;
 }) {
 	return (
@@ -45,7 +48,21 @@ function BottomSheet({
 			>
 				<div aria-hidden className="h-1 w-9 shrink-0 self-center rounded-full bg-border-strong" />
 				<div className="flex items-center justify-between gap-2">
-					<div className="flex min-w-0 flex-col gap-0.5">
+					{onBack && (
+						// Focused, because what opened the picker is gone.
+						<Button
+							key={title}
+							variant="ghost"
+							size="icon-lg"
+							aria-label="Back"
+							autoFocus
+							className="-ml-2.5"
+							onClick={onBack}
+						>
+							<ArrowLeft />
+						</Button>
+					)}
+					<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 						<div className="flex items-baseline gap-2">
 							<SheetTitle className="font-semibold">{title}</SheetTitle>
 							{count !== undefined && (

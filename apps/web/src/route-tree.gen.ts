@@ -18,7 +18,9 @@ import { Route as AuthedLibraryIndexRouteImport } from './routes/_authed/_librar
 import { Route as AuthedLibraryArchivedRouteImport } from './routes/_authed/_library/archived'
 import { Route as AuthedLibraryFavoritesRouteImport } from './routes/_authed/_library/favorites'
 import { Route as AuthedLibraryNotesRouteImport } from './routes/_authed/_library/notes'
+import { Route as AuthedLibraryFoldersFolderIdRouteImport } from './routes/_authed/_library/folders.$folderId'
 import { Route as AuthedLibraryLinksLinkIdRouteImport } from './routes/_authed/_library/links.$linkId'
+import { Route as AuthedLibraryTagsTagIdRouteImport } from './routes/_authed/_library/tags.$tagId'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -63,12 +65,23 @@ const AuthedLibraryNotesRoute = AuthedLibraryNotesRouteImport.update({
   path: '/notes',
   getParentRoute: () => AuthedLibraryRoute,
 } as any)
+const AuthedLibraryFoldersFolderIdRoute =
+  AuthedLibraryFoldersFolderIdRouteImport.update({
+    id: '/folders/$folderId',
+    path: '/folders/$folderId',
+    getParentRoute: () => AuthedLibraryRoute,
+  } as any)
 const AuthedLibraryLinksLinkIdRoute =
   AuthedLibraryLinksLinkIdRouteImport.update({
     id: '/links/$linkId',
     path: '/links/$linkId',
     getParentRoute: () => AuthedLibraryRoute,
   } as any)
+const AuthedLibraryTagsTagIdRoute = AuthedLibraryTagsTagIdRouteImport.update({
+  id: '/tags/$tagId',
+  path: '/tags/$tagId',
+  getParentRoute: () => AuthedLibraryRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedLibraryIndexRoute
@@ -78,7 +91,9 @@ export interface FileRoutesByFullPath {
   '/archived': typeof AuthedLibraryArchivedRoute
   '/favorites': typeof AuthedLibraryFavoritesRoute
   '/notes': typeof AuthedLibraryNotesRoute
+  '/folders/$folderId': typeof AuthedLibraryFoldersFolderIdRoute
   '/links/$linkId': typeof AuthedLibraryLinksLinkIdRoute
+  '/tags/$tagId': typeof AuthedLibraryTagsTagIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AuthedLibraryIndexRoute
@@ -88,7 +103,9 @@ export interface FileRoutesByTo {
   '/archived': typeof AuthedLibraryArchivedRoute
   '/favorites': typeof AuthedLibraryFavoritesRoute
   '/notes': typeof AuthedLibraryNotesRoute
+  '/folders/$folderId': typeof AuthedLibraryFoldersFolderIdRoute
   '/links/$linkId': typeof AuthedLibraryLinksLinkIdRoute
+  '/tags/$tagId': typeof AuthedLibraryTagsTagIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -101,7 +118,9 @@ export interface FileRoutesById {
   '/_authed/_library/favorites': typeof AuthedLibraryFavoritesRoute
   '/_authed/_library/notes': typeof AuthedLibraryNotesRoute
   '/_authed/_library/': typeof AuthedLibraryIndexRoute
+  '/_authed/_library/folders/$folderId': typeof AuthedLibraryFoldersFolderIdRoute
   '/_authed/_library/links/$linkId': typeof AuthedLibraryLinksLinkIdRoute
+  '/_authed/_library/tags/$tagId': typeof AuthedLibraryTagsTagIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -113,7 +132,9 @@ export interface FileRouteTypes {
     | '/archived'
     | '/favorites'
     | '/notes'
+    | '/folders/$folderId'
     | '/links/$linkId'
+    | '/tags/$tagId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -123,7 +144,9 @@ export interface FileRouteTypes {
     | '/archived'
     | '/favorites'
     | '/notes'
+    | '/folders/$folderId'
     | '/links/$linkId'
+    | '/tags/$tagId'
   id:
     | '__root__'
     | '/_authed'
@@ -135,7 +158,9 @@ export interface FileRouteTypes {
     | '/_authed/_library/favorites'
     | '/_authed/_library/notes'
     | '/_authed/_library/'
+    | '/_authed/_library/folders/$folderId'
     | '/_authed/_library/links/$linkId'
+    | '/_authed/_library/tags/$tagId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -209,11 +234,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedLibraryNotesRouteImport
       parentRoute: typeof AuthedLibraryRoute
     }
+    '/_authed/_library/folders/$folderId': {
+      id: '/_authed/_library/folders/$folderId'
+      path: '/folders/$folderId'
+      fullPath: '/folders/$folderId'
+      preLoaderRoute: typeof AuthedLibraryFoldersFolderIdRouteImport
+      parentRoute: typeof AuthedLibraryRoute
+    }
     '/_authed/_library/links/$linkId': {
       id: '/_authed/_library/links/$linkId'
       path: '/links/$linkId'
       fullPath: '/links/$linkId'
       preLoaderRoute: typeof AuthedLibraryLinksLinkIdRouteImport
+      parentRoute: typeof AuthedLibraryRoute
+    }
+    '/_authed/_library/tags/$tagId': {
+      id: '/_authed/_library/tags/$tagId'
+      path: '/tags/$tagId'
+      fullPath: '/tags/$tagId'
+      preLoaderRoute: typeof AuthedLibraryTagsTagIdRouteImport
       parentRoute: typeof AuthedLibraryRoute
     }
   }
@@ -224,7 +263,9 @@ interface AuthedLibraryRouteChildren {
   AuthedLibraryFavoritesRoute: typeof AuthedLibraryFavoritesRoute
   AuthedLibraryNotesRoute: typeof AuthedLibraryNotesRoute
   AuthedLibraryIndexRoute: typeof AuthedLibraryIndexRoute
+  AuthedLibraryFoldersFolderIdRoute: typeof AuthedLibraryFoldersFolderIdRoute
   AuthedLibraryLinksLinkIdRoute: typeof AuthedLibraryLinksLinkIdRoute
+  AuthedLibraryTagsTagIdRoute: typeof AuthedLibraryTagsTagIdRoute
 }
 
 const AuthedLibraryRouteChildren: AuthedLibraryRouteChildren = {
@@ -232,7 +273,9 @@ const AuthedLibraryRouteChildren: AuthedLibraryRouteChildren = {
   AuthedLibraryFavoritesRoute: AuthedLibraryFavoritesRoute,
   AuthedLibraryNotesRoute: AuthedLibraryNotesRoute,
   AuthedLibraryIndexRoute: AuthedLibraryIndexRoute,
+  AuthedLibraryFoldersFolderIdRoute: AuthedLibraryFoldersFolderIdRoute,
   AuthedLibraryLinksLinkIdRoute: AuthedLibraryLinksLinkIdRoute,
+  AuthedLibraryTagsTagIdRoute: AuthedLibraryTagsTagIdRoute,
 }
 
 const AuthedLibraryRouteWithChildren = AuthedLibraryRoute._addFileChildren(

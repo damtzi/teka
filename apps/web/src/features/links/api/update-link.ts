@@ -1,11 +1,12 @@
 import { mutationOptions, type QueryClient } from "@tanstack/react-query";
-import type { Link, LinkChanges, LinkId } from "@teka/domain";
+import { type Link, type LinkId, Tag, type TagId } from "@teka/domain";
 import { DateTime, Effect, Schema } from "effect";
+import { groupsKey, groupsQuery } from "#features/groups/api/groups.ts";
 import { ApiClient } from "#lib/api-client.ts";
 import { runtime } from "#lib/runtime.ts";
 import { getLinkKey } from "./get-link.ts";
 import { linkListsKey } from "./list-links.ts";
-import { applyLink, cachedLink, withChanges } from "./place-link.ts";
+import { applyLink, cachedLink, type LinkEdit, type TagOn, withChanges } from "./place-link.ts";
 
 // The change couldn't be saved, such as when the network or the Worker is down.
 export class UpdateUnavailable extends Schema.TaggedError<UpdateUnavailable>()(
@@ -13,10 +14,20 @@ export class UpdateUnavailable extends Schema.TaggedError<UpdateUnavailable>()(
 	{}
 ) {}
 
-// Favorites or archives a link, or undoes either (ADR 10). Fails with `LinkNotFound`,
-// `Unauthorized` or `UpdateUnavailable`.
-export const updateLink = (id: LinkId, changes: LinkChanges) =>
-	ApiClient.use((client) => client.links.update({ params: { id }, payload: changes })).pipe(
+// Favorites, archives or moves a link (ADR 10), or changes its tags (ADR 12). Fails with
+// `LinkNotFound`, `FolderNotFound`, `Unauthorized` or `UpdateUnavailable`.
+export const updateLink = (id: LinkId, changes: LinkEdit) =>
+	Effect.gen(function* () {
+		const { links } = yield* ApiClient;
+		if ("tag" in changes) {
+			return yield* links.tag({ params: { id }, payload: { name: changes.tag.name } });
+		}
+		if ("untag" in changes) {
+			const tagId = savedTagIds.get(changes.untag) ?? changes.untag;
+			return yield* links.untag({ params: { id, tagId } });
+		}
+		return yield* links.update({ params: { id }, payload: changes });
+	}).pipe(
 		Effect.catchTags({
 			BadRequestProblem: () => Effect.fail(new UpdateUnavailable()),
 			InternalServerErrorProblem: () => Effect.fail(new UpdateUnavailable()),
@@ -24,6 +35,38 @@ export const updateLink = (id: LinkId, changes: LinkChanges) =>
 			SchemaError: () => Effect.fail(new UpdateUnavailable())
 		})
 	);
+
+// A new tag shows at once with an id made here, until the server answers with its own. Its later
+// changes, such as taking it off again, may still have the first id.
+const savedTagIds = new Map<TagId, TagId>();
+
+const tagsKey = (userId: string) => groupsQuery(userId, "tag").queryKey;
+
+/** Shows a new tag in the sidebar and on the link before it is saved. */
+const showNewTag = (queryClient: QueryClient, userId: string, { id, name }: TagOn) =>
+	queryClient.setQueryData(tagsKey(userId), (tags) =>
+		tags && !tags.some((tag) => tag.id === id)
+			? [...tags, new Tag({ id, name, linkCount: 1 })]
+			: tags
+	);
+
+/** Gives a new tag the server's id, or removes it when it couldn't be saved. */
+const settleNewTag = (
+	queryClient: QueryClient,
+	userId: string,
+	{ id, name }: TagOn,
+	saved: Link | undefined
+) =>
+	queryClient.setQueryData(tagsKey(userId), (tags) => {
+		if (!tags) return tags;
+		if (saved?.tagIds.includes(id)) return tags;
+		const known = new Set<string>(tags.map((tag) => tag.id));
+		// The one id nobody knows yet is the new tag's.
+		const newId = saved?.tagIds.find((tagId) => !known.has(tagId));
+		if (newId === undefined) return tags.filter((tag) => tag.id !== id);
+		savedTagIds.set(id, newId);
+		return tags.map((tag) => (tag.id === id ? new Tag({ id: newId, name, linkCount: 1 }) : tag));
+	});
 
 const updateKey = (userId: string) => ["links", userId, "update"] as const;
 
@@ -41,7 +84,7 @@ export const isUpdatingLink = (id: LinkId) => confirmed.has(id);
 export interface LinkUpdate {
 	/** The link as it is before the change, for when no list or reader has it cached. */
 	readonly link: Link;
-	readonly changes: LinkChanges;
+	readonly changes: LinkEdit;
 }
 
 /** Shows the change at once, sends it, and puts the link back if it fails. */
@@ -56,14 +99,17 @@ export const updateLinkMutation = (queryClient: QueryClient, userId: string) =>
 			// a query back to how it was when its request started.
 			await Promise.all([
 				queryClient.cancelQueries({ queryKey: linkListsKey(userId) }),
-				queryClient.cancelQueries({ queryKey: getLinkKey(userId, link.id), exact: true })
+				queryClient.cancelQueries({ queryKey: getLinkKey(userId, link.id), exact: true }),
+				queryClient.cancelQueries({ queryKey: groupsKey(userId, "tag") })
 			]);
+			if ("tag" in changes) showNewTag(queryClient, userId, changes.tag);
 			const current = cachedLink(queryClient, userId, link.id) ?? link;
 			const entry = confirmed.get(link.id) ?? { link: current, left: 0 };
 			confirmed.set(link.id, { ...entry, left: entry.left + 1 });
 			applyLink(queryClient, userId, withChanges(current, changes, DateTime.nowUnsafe()));
 		},
-		onSettled: (saved, _error, { link }) => {
+		onSettled: (saved, _error, { link, changes }) => {
+			if ("tag" in changes) settleNewTag(queryClient, userId, changes.tag, saved);
 			const entry = confirmed.get(link.id);
 			if (entry) {
 				const latest = { link: saved ?? entry.link, left: entry.left - 1 };
@@ -78,6 +124,9 @@ export const updateLinkMutation = (queryClient: QueryClient, userId: string) =>
 			void queryClient.invalidateQueries({ queryKey: getLinkKey(userId, link.id), exact: true });
 			if (queryClient.isMutating({ mutationKey: updateKey(userId) }) <= 1) {
 				void queryClient.invalidateQueries({ queryKey: linkListsKey(userId) });
+				// The counts.
+				void queryClient.invalidateQueries({ queryKey: groupsKey(userId, "folder") });
+				void queryClient.invalidateQueries({ queryKey: groupsKey(userId, "tag") });
 			}
 		}
 	});

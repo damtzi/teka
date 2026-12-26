@@ -1,14 +1,24 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { LinkChanged, livePath, LiveMessage, livePing, livePong, NoteChanged } from "@teka/api";
+import {
+	FolderChanged,
+	LinkChanged,
+	livePath,
+	LiveMessage,
+	livePing,
+	livePong,
+	NoteChanged
+} from "@teka/api";
 import type { LinkId } from "@teka/domain";
 import { Option, Schema } from "effect";
+import { groupsKey } from "#features/groups/api/groups.ts";
+import type { GroupKind } from "#features/groups/api/group-view.ts";
 import { isRemovingNote } from "#features/notes/api/change-note.ts";
 import { noteListKey } from "#features/notes/api/list-notes.ts";
 import { getLinkKey } from "./get-link.ts";
 import { linkListsKey } from "./list-links.ts";
 import { isUpdating, isUpdatingLink } from "./update-link.ts";
 
-// The server's "link X changed" and "a note on link X changed" pushes (ADR 9, ADR 11). Messages carry no data: each one marks the right
+// The server's pushes: a link, a note, a folder or a tag changed (ADR 9, 11, 12). Messages carry no data: each one marks the right
 // queries stale and they refetch through the HTTP API. Pushes are sent once and a closed socket
 // misses them, so every reconnect refetches all of the user's links instead.
 
@@ -34,9 +44,22 @@ export const applyLiveMessage = (queryClient: QueryClient, userId: string, data:
 				queryClient.invalidateQueries({ queryKey: linkListsKey(userId) })
 		]);
 	}
+	// The sidebar's lists. Skipped while this tab's own changes are on their way, like the lists of
+	// links.
+	const refetchGroups = (kind: GroupKind) =>
+		!isUpdating(queryClient, userId) &&
+		queryClient.invalidateQueries({ queryKey: groupsKey(userId, kind) });
 	if (!(event.value instanceof LinkChanged)) {
-		// A folder or tag: its links changed with it.
-		return queryClient.invalidateQueries({ queryKey: ["links", userId] });
+		// A folder or tag was created, renamed or deleted, which can change any link, not its article.
+		return Promise.all([
+			refetchGroups(event.value instanceof FolderChanged ? "folder" : "tag"),
+			!isUpdating(queryClient, userId) &&
+				queryClient.invalidateQueries({ queryKey: linkListsKey(userId) }),
+			queryClient.invalidateQueries({
+				queryKey: ["links", userId, "link"],
+				predicate: ({ queryKey }) => queryKey.length === 4 && !isUpdatingLink(queryKey[3] as LinkId)
+			})
+		]);
 	}
 	const { id } = event.value;
 	// While this tab's own favorite or archive change is on its way, a refetch could bring back rows
@@ -47,6 +70,9 @@ export const applyLiveMessage = (queryClient: QueryClient, userId: string, data:
 			queryClient.invalidateQueries({ queryKey: linkListsKey(userId) }),
 		// The link, and under it its article (a Retry can change it).
 		!isUpdatingLink(id) && queryClient.invalidateQueries({ queryKey: getLinkKey(userId, id) }),
+		// How many links each folder and tag has.
+		refetchGroups("folder"),
+		refetchGroups("tag"),
 		// The Notes page shows the title, which comes with the article.
 		refetchNotes(null)
 	]);

@@ -1,14 +1,17 @@
-import { createFileRoute, Outlet, useParams, useSearch } from "@tanstack/react-router";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { createFileRoute, Outlet, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { cn } from "cn";
 import { useEffect } from "react";
+import { isGroupView } from "#features/groups/api/group-view.ts";
+import { isGroupGone, listLinksQuery } from "#features/links/api/list-links.ts";
 import { LinkList } from "#features/links/components/link-list.tsx";
-import { useLinkView } from "#features/links/components/link-view.ts";
+import { linkSearch, useLinkView } from "#features/links/components/link-view.ts";
 import { useAdjacentLinks } from "#features/links/components/use-adjacent-links.ts";
 import { useLinkActions } from "#features/links/components/use-link-actions.ts";
 import { NoteList } from "#features/notes/components/note-list.tsx";
 import { ignoreShortcut } from "#lib/keyboard.ts";
 
-// Home, Favorites, Archived and Notes: the list column, and the reader of the open link (`/links/$linkId`) as a
+// Home, Favorites, Archived, Notes, and each folder and tag: the list column, and the reader of the open link (`/links/$linkId`) as a
 // child route, so the list stays mounted, with its scroll and loaded pages, while links open and close. From lg up they sit
 // side by side; below lg the list is hidden while a link is open (DESIGN.md, Responsive). Focus mode
 // (`?focus=1`) hides the list too.
@@ -33,6 +36,25 @@ function Library() {
 		openId: linkId,
 		leave: adjacent.leave
 	});
+
+	// The folder or tag beside an open link was deleted, here or in another tab: Home takes its place, and
+	// the link stays open.
+	const navigate = useNavigate();
+	const inGroup = isGroupView(view);
+	const { error } = useInfiniteQuery({
+		...listLinksQuery(session.user.id, inGroup ? view : "home"),
+		enabled: inGroup
+	});
+	const groupGone = inGroup && isGroupGone(error);
+	useEffect(() => {
+		if (!groupGone || linkId === undefined) return;
+		void navigate({
+			to: "/links/$linkId",
+			params: { linkId },
+			search: linkSearch("home", { focus, note }),
+			replace: true
+		});
+	}, [groupGone, linkId, focus, note, navigate]);
 
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {

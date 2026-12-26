@@ -45,6 +45,7 @@ function SavedItem({
 	favorite = false,
 	favoriteMark = true,
 	archived = false,
+	archivedMark = false,
 	notes = 0,
 	original,
 	onFavorite,
@@ -73,6 +74,8 @@ function SavedItem({
 	/** The heart in a favorite's meta line. Off in Favorites, where every row would have it. */
 	readonly favoriteMark?: boolean;
 	readonly archived?: boolean;
+	/** Says "Archived" on an archived row, in lists that also have others: Favorites, a folder, a tag. */
+	readonly archivedMark?: boolean;
 	/** How many notes the link has. 0 shows nothing. */
 	readonly notes?: number;
 	/** The page's own address, for Open original in the menu. */
@@ -127,6 +130,15 @@ function SavedItem({
 						<>
 							<span aria-hidden>·</span>
 							<Heart className="size-3" role="img" aria-label="Favorite" />
+						</>
+					)}
+					{archived && archivedMark && (
+						<>
+							<span aria-hidden>·</span>
+							<span className="flex items-center gap-1">
+								<Archive className="size-3" aria-hidden />
+								Archived
+							</span>
 						</>
 					)}
 					{notes > 0 && (

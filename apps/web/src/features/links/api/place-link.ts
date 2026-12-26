@@ -1,16 +1,15 @@
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
-import { Link, type LinkChanges, type LinkId, type LinksPage, type LinkView } from "@teka/domain";
+import { Link, type LinkChanges, type LinkId, type LinksPage, type TagId } from "@teka/domain";
 import { DateTime } from "effect";
+import { groupOf } from "#features/groups/api/group-view.ts";
 import { fromList, getLinkKey } from "./get-link.ts";
-import { listLinksQuery } from "./list-links.ts";
+import { linkListsKey, type LinkListView } from "./list-links.ts";
 
 // Putting a changed link where it belongs in the cached lists. One function serves the optimistic
 // change, its rollback and the server's answer: each just places a version of the link.
 
-const views = ["home", "favorites", "archived"] as const satisfies ReadonlyArray<LinkView>;
-
 /** The date a list sorts a link by, or `null` when the link is not in that list (ADR 7). */
-export const dateIn = (view: LinkView, link: Link): DateTime.Utc | null => {
+export const dateIn = (view: LinkListView, link: Link): DateTime.Utc | null => {
 	switch (view) {
 		case "home":
 			return link.archivedAt === null ? link.savedAt : null;
@@ -19,23 +18,47 @@ export const dateIn = (view: LinkView, link: Link): DateTime.Utc | null => {
 		case "archived":
 			return link.archivedAt;
 	}
+	// A folder or tag, with its archived links (ADR 12).
+	const group = groupOf(view);
+	const belongs =
+		group?.kind === "folder"
+			? link.folderId === group.id
+			: group !== undefined && link.tagIds.includes(group.id);
+	return belongs ? link.savedAt : null;
 };
 
+/** A tag to put on a link: one the user has, or a new one with an id of its own until it is saved. */
+export interface TagOn {
+	readonly id: TagId;
+	readonly name: string;
+}
+
+/** A change to a link: to its fields, or a tag put on or taken off. */
+export type LinkEdit = LinkChanges | { readonly tag: TagOn } | { readonly untag: TagId };
+
 /** The link after a change. `now` stands in until the server answers with its own time. */
-export const withChanges = (link: Link, changes: LinkChanges, now: DateTime.Utc) => {
+export const withChanges = (link: Link, changes: LinkEdit, now: DateTime.Utc) => {
+	if ("tag" in changes) {
+		const { id } = changes.tag;
+		return link.tagIds.includes(id) ? link : new Link({ ...link, tagIds: [...link.tagIds, id] });
+	}
+	if ("untag" in changes) {
+		return new Link({ ...link, tagIds: link.tagIds.filter((id) => id !== changes.untag) });
+	}
 	const date = (current: DateTime.Utc | null, on: boolean | undefined) =>
 		on === undefined ? current : on ? (current ?? now) : null;
 	return new Link({
 		...link,
 		favoritedAt: date(link.favoritedAt, changes.favorited),
-		archivedAt: date(link.archivedAt, changes.archived)
+		archivedAt: date(link.archivedAt, changes.archived),
+		folderId: changes.folderId === undefined ? link.folderId : changes.folderId
 	});
 };
 
 type Pages = InfiniteData<LinksPage>;
 
 // The server's order: newest first, then the highest id.
-const comesBefore = (view: LinkView, a: Link, b: Link) => {
+const comesBefore = (view: LinkListView, a: Link, b: Link) => {
 	const [first, second] = [dateIn(view, a), dateIn(view, b)];
 	if (first === null || second === null) return false;
 	const difference = DateTime.toEpochMillis(first) - DateTime.toEpochMillis(second);
@@ -46,7 +69,7 @@ const comesBefore = (view: LinkView, a: Link, b: Link) => {
  * A list with this version of the link: removed if it doesn't belong, else at its place in the order.
  * A link older than everything loaded is left out while there are more pages: it comes with them.
  */
-export const placeLink = (data: Pages, view: LinkView, link: Link): Pages => {
+export const placeLink = (data: Pages, view: LinkListView, link: Link): Pages => {
 	const pages = data.pages.map((page) => ({
 		...page,
 		links: page.links.filter((other) => other.id !== link.id)
@@ -68,11 +91,12 @@ export const placeLink = (data: Pages, view: LinkView, link: Link): Pages => {
 
 /** Places the link in every loaded list, and updates it where it is open. */
 export const applyLink = (queryClient: QueryClient, userId: string, link: Link) => {
-	for (const view of views) {
-		queryClient.setQueryData(
-			listLinksQuery(userId, view).queryKey,
-			(data) => data && placeLink(data, view, link)
-		);
+	for (const { queryKey } of queryClient
+		.getQueryCache()
+		.findAll({ queryKey: linkListsKey(userId) })) {
+		// `[…linkListsKey, view]`: see `listLinksQuery`.
+		const view = queryKey.at(-1) as LinkListView;
+		queryClient.setQueryData<Pages>(queryKey, (data) => data && placeLink(data, view, link));
 	}
 	queryClient.setQueryData<Link>(getLinkKey(userId, link.id), (current) => current && link);
 };

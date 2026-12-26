@@ -22,7 +22,7 @@ it("keeps the popover and the draft open, and shows why a save failed", async ()
 	);
 	render(
 		<QueryClientProvider client={new QueryClient()}>
-			<SaveLink userId="user-1" />
+			<SaveLink userId="user-1" viewedFolder={null} />
 		</QueryClientProvider>
 	);
 

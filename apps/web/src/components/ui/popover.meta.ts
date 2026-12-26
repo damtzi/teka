@@ -11,7 +11,7 @@ export const popoverMeta = {
 		{
 			when: "Content the user must deal with before going on, such as confirming a deletion",
 			why: "A popover closes on an outside click; a decision needs a modal.",
-			instead: "<AlertDialog> (install with `shadcn add alert-dialog`)"
+			instead: "<ConfirmDialog>"
 		}
 	],
 	aliases: ["popup", "flyout", "save link form"],

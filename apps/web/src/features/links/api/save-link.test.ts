@@ -31,7 +31,7 @@ const answering = (status: number, body: unknown, contentType = "application/jso
 
 // The error `saveLink` fails with, or `undefined` when it succeeds.
 const save = (url: string, network: ReturnType<typeof answering>) =>
-	saveLink({ url, title: "" }).pipe(
+	saveLink({ url, title: "", folderId: null }).pipe(
 		Effect.flip,
 		Effect.orElseSucceed(() => undefined),
 		Effect.provide(network)

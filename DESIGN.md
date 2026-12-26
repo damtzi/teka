@@ -151,7 +151,7 @@ Tailwind's default spacing scale (`p-4`, `gap-2`, …). No project tokens: spaci
 Signed-in pages share one app shell, on `surface-frame`:
 
 - **Top bar** (48px): the logo and "Teka" on the left, the search trigger (opens the command menu, `/`) in the center, the primary "Save link" Button on the right. It is the one primary Button on every signed-in screen.
-- **Inset sidebar** (232px): navigation, Folders, Tags, then Settings and the account at the bottom. No background or border of its own: shadcn's Sidebar with `variant="inset"`.
+- **Inset sidebar** (232px): navigation, Folders, Tags, then Settings and the account at the bottom. Folders and Tags are alphabetical with a count; they scroll, and Settings and the account stay in view. No background or border of its own: shadcn's Sidebar with `variant="inset"`.
 - **Main panel**: `surface-page`, `rounded-lg`, a `border-default` hairline and `shadow-raised`, with an 8px gap to the right and bottom edges. Lists, the reader and settings live inside it.
 
 Focus mode hides the top bar and the sidebar. Sign-in and sign-up have no shell.
@@ -160,22 +160,25 @@ Focus mode hides the top bar and the sidebar. Sign-in and sign-up have no shell.
 
 Two layouts, switched at Tailwind's `md` (768px), where shadcn's Sidebar turns into a sheet (`useIsMobile`), and one more step at `lg` (1024px), where the list and the reader fit side by side. Design every screen at 390px (phone) and 1440px (desktop) together, and check 768px (tablet).
 
-| Region                                    | Phone (< 768)                                                  | Tablet (768–1023)                       | Desktop (≥ 1024)                                               |
-| ----------------------------------------- | -------------------------------------------------------------- | --------------------------------------- | -------------------------------------------------------------- |
-| Top bar                                   | 56px: menu button, logo, search icon, primary "+" icon Button  | 48px; the search trigger shrinks to fit | 48px; search trigger up to 440px                               |
-| Sidebar                                   | Sheet from the left, 288px, over a scrim; closes on navigation | Inset, 232px                            | Inset, 232px                                                   |
-| Main panel                                | Full width, rounded top corners, no side gap                   | Inset panel                             | Inset panel                                                    |
-| Home, Favorites, Archived, Notes          | The list, full width                                           | The list, full width                    | List column (380px) and a "Select a link" pane                 |
-| Reader (`/links/$linkId`, nested in Home) | Replaces the list; back arrow                                  | Replaces the list; close                | Beside the list; notes and details panel on the right (toggle) |
-| Notes and details                         | Bottom sheet                                                   | Bottom sheet                            | Side panel in the reader                                       |
-| Save link                                 | Bottom sheet above the keyboard                                | Popover from the top bar                | Popover from the top bar                                       |
-| Search                                    | `SearchMenu`, pinned to the top                                | `SearchMenu` dialog                     | `SearchMenu` dialog                                            |
+| Region                                             | Phone (< 768)                                                  | Tablet (768–1023)                       | Desktop (≥ 1024)                                               |
+| -------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------- | -------------------------------------------------------------- |
+| Top bar                                            | 56px: menu button, logo, search icon, primary "+" icon Button  | 48px; the search trigger shrinks to fit | 48px; search trigger up to 440px                               |
+| Sidebar                                            | Sheet from the left, 288px, over a scrim; closes on navigation | Inset, 232px                            | Inset, 232px                                                   |
+| Main panel                                         | Full width, rounded top corners, no side gap                   | Inset panel                             | Inset panel                                                    |
+| Home, Favorites, Archived, Notes, folders and tags | The list, full width                                           | The list, full width                    | List column (380px) and a "Select a link" pane                 |
+| Reader (`/links/$linkId`, nested in Home)          | Replaces the list; back arrow                                  | Replaces the list; close                | Beside the list; notes and details panel on the right (toggle) |
+| Notes and details                                  | Bottom sheet                                                   | Bottom sheet                            | Side panel in the reader                                       |
+| Save link                                          | Bottom sheet above the keyboard                                | Popover from the top bar                | Popover from the top bar                                       |
+| Search                                             | `SearchMenu`, pinned to the top                                | `SearchMenu` dialog                     | `SearchMenu` dialog                                            |
 
 - **Touch targets:** on phone, icon Buttons are at least 36px (`size="icon-lg"`, or `size="icon-touch"` in a toolbar that also shows on wider screens) with 4px between them; list rows are tappable over their full width.
 - **Phone reader:** an open link hides the top bar; the reader's toolbar, with its back arrow, takes its place.
 - **Nothing only on hover or keyboard:** each shortcut (`j`/`k`, `/`, `Esc`, `⇧F`, `f`, `e`) has a visible control: previous and next, search, close or back, focus, favorite, archive. A list row's heart and archive Buttons show on hover or keyboard focus; on phones and touch screens (`md:pointer-fine:` is off) a `…` menu that is always there takes their place. A note's `…` menu works the same way.
 - **Breakpoints in CSS:** use `md:` and `lg:` classes. Use `useIsMobile` only where a different component renders (bottom sheet instead of popover).
 - **Keys while writing:** in a note, `⌘Enter` saves and `Esc` cancels; both have a Button. The page's shortcuts wait.
+- **Pickers:** choosing or creating a folder or tag is one `NamePicker`: in a popover from `md`, and in place of the sheet's content where there is a sheet, with a back arrow. There it opens without the keyboard, so the list shows first.
+- **Names:** a `NameField` in place, saved with Enter or by clicking away; `Esc` cancels. On phones both have a Button.
+- **Deleting:** what Undo can bring back (a note) goes at once, with a toast. What it can't (a folder, a tag) asks first, with a `ConfirmDialog` that says what happens to the rest.
 - **Paging:** long lists end with a "Load more" Button, not infinite scroll.
 
 ## Elevation & Depth

@@ -15,10 +15,16 @@ const badgeVariants = cva(
 					"border-border-default text-content-primary [a]:hover:bg-fill-subtle [a]:hover:text-content-secondary",
 				ghost: "hover:bg-fill-subtle hover:text-content-secondary",
 				link: "text-accent underline-offset-4 hover:underline"
+			},
+			size: {
+				default: "",
+				// In a sheet, which shows below lg: 28px high to tap.
+				touch: "h-7 text-sm lg:h-5 lg:text-xs"
 			}
 		},
 		defaultVariants: {
-			variant: "default"
+			variant: "default",
+			size: "default"
 		}
 	}
 );
@@ -26,6 +32,7 @@ const badgeVariants = cva(
 function Badge({
 	className,
 	variant = "default",
+	size = "default",
 	render,
 	...props
 }: useRender.ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
@@ -33,7 +40,7 @@ function Badge({
 		defaultTagName: "span",
 		props: mergeProps<"span">(
 			{
-				className: cn(badgeVariants({ variant }), className)
+				className: cn(badgeVariants({ variant, size }), className)
 			},
 			props
 		),

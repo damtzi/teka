@@ -13,6 +13,6 @@ export const appSidebarMeta = {
 	// Inside <SidebarProvider>, followed by <SidebarInset>, in routes/_authed.tsx. The active row
 	// follows the URL. className="top-12" starts it under the TopBar.
 	example:
-		'<AppSidebar className="top-12" user={session.user} onSignOut={() => signOut.mutate()} />',
+		'<AppSidebar className="top-12" user={session.user} onSignOut={() => signOut.mutate()} groups={<SidebarGroups userId={userId} />} />',
 	allowedStyles: layoutStyles
 } as const satisfies ComponentMeta;

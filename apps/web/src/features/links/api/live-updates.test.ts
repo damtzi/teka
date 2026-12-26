@@ -14,6 +14,8 @@ const loaded = () => {
 		["links", "alice", "link", id],
 		["links", "alice", "link", id, "content"],
 		["links", "alice", "link", other],
+		["links", "alice", "folders"],
+		["links", "alice", "tags"],
 		["links", "alice", "notes", "all"],
 		["links", "alice", "notes", id],
 		["links", "alice", "notes", other],
@@ -32,7 +34,7 @@ const stale = (client: QueryClient) =>
 		.toSorted();
 
 describe("applyLiveMessage", () => {
-	it("marks the lists, the link and its article stale, nothing else", async () => {
+	it("marks the lists, the counts, the link and its article stale, nothing else", async () => {
 		const client = loaded();
 		await applyLiveMessage(
 			client,
@@ -40,11 +42,13 @@ describe("applyLiveMessage", () => {
 			JSON.stringify({ _tag: "LinkChanged", id, status: "ready" })
 		);
 		assert.deepStrictEqual(stale(client), [
+			"links/alice/folders",
 			`links/alice/link/${id}`,
 			`links/alice/link/${id}/content`,
 			"links/alice/list/favorites",
 			"links/alice/list/home",
-			"links/alice/notes/all"
+			"links/alice/notes/all",
+			"links/alice/tags"
 		]);
 	});
 
@@ -59,9 +63,21 @@ describe("applyLiveMessage", () => {
 		]);
 	});
 
+	it("marks the folders, the lists and every open link stale for a folder, not the articles", async () => {
+		const client = loaded();
+		await applyLiveMessage(client, "alice", JSON.stringify({ _tag: "FolderChanged", id }));
+		assert.deepStrictEqual(stale(client), [
+			"links/alice/folders",
+			`links/alice/link/${id}`,
+			`links/alice/link/${other}`,
+			"links/alice/list/favorites",
+			"links/alice/list/home"
+		]);
+	});
+
 	it("marks every link of the user stale for a message it doesn't know", async () => {
 		const client = loaded();
-		await applyLiveMessage(client, "alice", JSON.stringify({ _tag: "FolderChanged" }));
+		await applyLiveMessage(client, "alice", JSON.stringify({ _tag: "SomethingChanged" }));
 		assert.notInclude(stale(client), "links/bob");
 		assert.include(stale(client), `links/alice/link/${other}`);
 	});

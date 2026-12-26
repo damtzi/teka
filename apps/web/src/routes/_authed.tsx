@@ -13,8 +13,11 @@ import { AppSidebar } from "#components/ui/app-sidebar.tsx";
 import { SidebarInset, SidebarProvider } from "#components/ui/sidebar.tsx";
 import { TopBar } from "#components/ui/top-bar.tsx";
 import { Auth } from "#features/auth/api/auth.ts";
+import { groupOf } from "#features/groups/api/group-view.ts";
+import { useLinkView } from "#features/links/components/link-view.ts";
 import { SaveLink } from "#features/links/components/save-link.tsx";
 import { useLiveUpdates } from "#features/links/components/use-live-updates.ts";
+import { SidebarGroups } from "#features/groups/components/sidebar-groups.tsx";
 import { SearchMenu } from "#features/search/components/search-menu.tsx";
 import { runtime } from "#lib/runtime.ts";
 
@@ -43,6 +46,7 @@ function Authed() {
 	const linkOpen = useRouterState({
 		select: (state) => state.location.pathname.startsWith("/links/")
 	});
+	const group = groupOf(useLinkView());
 	const signOut = useMutation({
 		mutationFn: () => runtime.runPromise(Auth.use((auth) => auth.signOut)),
 		// The guard refetches the session and shows the outcome: still signed in, signed out,
@@ -61,7 +65,13 @@ function Authed() {
 					className={linkOpen ? "max-md:hidden" : undefined}
 					onSearch={() => setSearchOpen(true)}
 					// Keyed by user, so another account starts with an empty draft.
-					action={<SaveLink key={session.user.id} userId={session.user.id} />}
+					action={
+						<SaveLink
+							key={session.user.id}
+							userId={session.user.id}
+							viewedFolder={group?.kind === "folder" ? group.id : null}
+						/>
+					}
 				/>
 			)}
 			<div className="flex min-h-0 flex-1">
@@ -69,6 +79,7 @@ function Authed() {
 					<AppSidebar
 						className="top-12"
 						user={session.user}
+						groups={<SidebarGroups key={session.user.id} userId={session.user.id} />}
 						signingOut={signOut.isPending}
 						onSignOut={() => signOut.mutate()}
 					/>

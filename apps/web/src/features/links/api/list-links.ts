@@ -1,6 +1,7 @@
 import { infiniteQueryOptions } from "@tanstack/react-query";
-import type { LinkView } from "@teka/domain";
-import { Effect, Schema } from "effect";
+import { FolderNotFound, type LinkView, TagNotFound } from "@teka/domain";
+import { Effect, Predicate, Schema } from "effect";
+import { groupOf, isGroupView, type GroupView } from "#features/groups/api/group-view.ts";
 import { ApiClient } from "#lib/api-client.ts";
 import { runtime } from "#lib/runtime.ts";
 
@@ -10,8 +11,29 @@ export class LinksUnavailable extends Schema.TaggedError<LinksUnavailable>()(
 	{}
 ) {}
 
-/** The prefix of every list's key: Home, Favorites and Archived. */
+/** A list of links: Home, Favorites, Archived, or those of a folder or tag. */
+export type LinkListView = LinkView | GroupView;
+
+/** The prefix of every list's key: Home, Favorites, Archived, and each folder and tag. */
 export const linkListsKey = (userId: string) => ["links", userId, "list"] as const;
+
+const fetchGroupPage = (view: GroupView, cursor: string | null) =>
+	Effect.gen(function* () {
+		const client = yield* ApiClient;
+		const group = groupOf(view);
+		const query = cursor === null ? {} : { cursor };
+		// A malformed id, from an address: the same as one that doesn't exist, with no request.
+		if (group === undefined) {
+			return yield* view.startsWith("tag") ? new TagNotFound() : new FolderNotFound();
+		}
+		return yield* group.kind === "folder"
+			? client.folders.links({ params: { id: group.id }, query })
+			: client.tags.links({ params: { id: group.id }, query });
+	});
+
+/** Whether a list couldn't be loaded because its folder or tag is gone. */
+export const isGroupGone = (error: unknown) =>
+	Predicate.isTagged(error, "FolderNotFound") || Predicate.isTagged(error, "TagNotFound");
 
 const fetchPage = (view: LinkView, cursor: string | null) =>
 	ApiClient.use((client) => {
@@ -27,16 +49,16 @@ const fetchPage = (view: LinkView, cursor: string | null) =>
 	});
 
 // One of the signed-in user's lists (ADR 7), newest first by its own date, one page per "Load more".
-// Fails with `InvalidCursor`, `Unauthorized` or `LinksUnavailable`.
+// Fails with `InvalidCursor`, `FolderNotFound`, `TagNotFound`, `Unauthorized` or `LinksUnavailable`.
 //
 // The server picks the user from the session cookie. The id keys the cache, so one account
 // never sees another's cached pages after signing out and in again.
-export const listLinksQuery = (userId: string, view: LinkView) =>
+export const listLinksQuery = (userId: string, view: LinkListView) =>
 	infiniteQueryOptions({
 		queryKey: [...linkListsKey(userId), view],
 		queryFn: ({ pageParam, signal }) =>
 			runtime.runPromise(
-				fetchPage(view, pageParam).pipe(
+				(isGroupView(view) ? fetchGroupPage(view, pageParam) : fetchPage(view, pageParam)).pipe(
 					Effect.catchTags({
 						BadRequestProblem: () => Effect.fail(new LinksUnavailable()),
 						InternalServerErrorProblem: () => Effect.fail(new LinksUnavailable()),

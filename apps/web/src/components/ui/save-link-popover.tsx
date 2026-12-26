@@ -1,10 +1,11 @@
 import { cn } from "cn";
-import { LoaderCircle } from "lucide-react";
-import type { FormEvent, ReactElement, ReactNode } from "react";
+import { Folder, LoaderCircle } from "lucide-react";
+import { useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { BottomSheet } from "#components/ui/bottom-sheet.tsx";
 import { Button } from "#components/ui/button.tsx";
 import { Field, FieldError, FieldLabel } from "#components/ui/field.tsx";
 import { Input } from "#components/ui/input.tsx";
+import { NamePickerButton, NamePickerPopover } from "#components/ui/name-picker.tsx";
 import {
 	Popover,
 	PopoverContent,
@@ -28,17 +29,23 @@ type SaveLinkProps = {
 	readonly error: string | undefined;
 	/** A Button next to Save that leads out of the error, such as "Open in Archived". */
 	readonly action?: ReactNode;
+	/** The name of the folder the link goes in, or "No folder". */
+	readonly folder: string;
+	/** The folder picker: `sheet` on phones, and `close` once a folder is chosen. */
+	readonly folderPicker: (options: {
+		readonly sheet: boolean;
+		readonly close: () => void;
+	}) => ReactNode;
 	readonly onSubmit: () => void;
 };
 
 const title = "Save a link";
 const description = "Teka fetches the article so you can read it here.";
 
-// Save link from the top bar: a URL field and Save. Enter saves, Esc closes, and an error shows under
+// Save link from the top bar: a URL field, the folder it goes in, and Save. Enter saves, Esc closes, and an error shows under
 // the field. A popover under the "Save link" Button from md up, a bottom sheet above the keyboard on
-// phones, with the same form. It holds no state: the caller owns the draft and the save, and passes
-// the trigger Button. Paper: SaveLinkPopover (with showFolder off until folders exist, plan stage 6)
-// and "Save link sheet, phone".
+// phones, with the same form; there the folder picker takes over the sheet. The caller owns the draft and
+// the save, and passes the trigger Button. Paper: SaveLinkPopover and "Save link sheet, folder, phone".
 function SaveLinkPopover({
 	trigger,
 	layout = "popover",
@@ -46,16 +53,25 @@ function SaveLinkPopover({
 	onOpenChange,
 	...form
 }: SaveLinkProps) {
+	const [choosing, setChoosing] = useState(false);
+	const close = () => setChoosing(false);
 	if (layout === "sheet") {
 		return (
 			<BottomSheet
 				open={open}
-				onOpenChange={onOpenChange}
+				onOpenChange={(next) => {
+					close();
+					onOpenChange(next);
+				}}
 				trigger={trigger}
-				title={title}
-				description={description}
+				title={choosing ? "Folder" : title}
+				{...(choosing ? { onBack: close } : { description })}
 			>
-				<SaveLinkForm {...form} sheet />
+				{choosing ? (
+					form.folderPicker({ sheet: true, close })
+				) : (
+					<SaveLinkForm {...form} sheet onChooseFolder={() => setChoosing(true)} />
+				)}
 			</BottomSheet>
 		);
 	}
@@ -79,11 +95,16 @@ function SaveLinkForm({
 	saving,
 	error,
 	action,
+	folder,
+	folderPicker,
 	onSubmit,
-	sheet = false
-}: Pick<SaveLinkProps, "url" | "onUrlChange" | "saving" | "error" | "action" | "onSubmit"> & {
+	sheet = false,
+	onChooseFolder
+}: Omit<SaveLinkProps, "trigger" | "layout" | "open" | "onOpenChange"> & {
 	readonly sheet?: boolean;
+	readonly onChooseFolder?: () => void;
 }) {
+	const [choosing, setChoosing] = useState(false);
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
 		if (!saving) onSubmit();
@@ -113,7 +134,35 @@ function SaveLinkForm({
 				/>
 				<FieldError>{error}</FieldError>
 			</Field>
-			<div className={cn("flex gap-2", sheet ? "flex-col" : "justify-end")}>
+			{sheet && (
+				<NamePickerButton
+					look="field"
+					icon={<Folder className="text-content-secondary" />}
+					value={folder}
+					aria-label={`Folder: ${folder}`}
+					disabled={saving}
+					onClick={onChooseFolder}
+				/>
+			)}
+			<div className={cn("flex gap-2", sheet && "flex-col")}>
+				{!sheet && (
+					<NamePickerPopover
+						trigger={
+							<NamePickerButton
+								look="small"
+								className="mr-auto"
+								icon={<Folder data-icon="inline-start" className="text-content-secondary" />}
+								value={folder}
+								disabled={saving}
+							/>
+						}
+						label={`Folder: ${folder}`}
+						open={choosing}
+						onOpenChange={setChoosing}
+					>
+						{folderPicker({ sheet: false, close: () => setChoosing(false) })}
+					</NamePickerPopover>
+				)}
 				{!sheet && action}
 				<Button type="submit" size={sheet ? "lg" : "sm"} disabled={saving}>
 					{saving && <LoaderCircle data-icon="inline-start" className="animate-spin" />}

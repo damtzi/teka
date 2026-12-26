@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link as RouterLink, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
-import type { Link, LinkId, NoteId } from "@teka/domain";
+import type { FolderId, Link, LinkId, NoteId } from "@teka/domain";
 import { cn } from "cn";
 import {
 	Archive,
@@ -11,13 +11,16 @@ import {
 	ChevronUp,
 	Clock,
 	ExternalLink,
+	Folder as FolderIcon,
 	Globe,
+	Hash,
 	Heart,
 	Link as LinkIcon,
 	LoaderCircle,
 	Maximize2,
 	Minimize2,
 	PanelRight,
+	Plus,
 	RefreshCw,
 	Text as TextIcon,
 	UserRound,
@@ -25,6 +28,7 @@ import {
 } from "lucide-react";
 import { DateTime } from "effect";
 import { useEffect, useState, type ReactNode } from "react";
+import { Badge } from "#components/ui/badge.tsx";
 import { BottomSheet } from "#components/ui/bottom-sheet.tsx";
 import { Button } from "#components/ui/button.tsx";
 import {
@@ -36,9 +40,13 @@ import {
 	EmptyTitle
 } from "#components/ui/empty.tsx";
 import { Kbd } from "#components/ui/kbd.tsx";
+import { NamePickerButton, NamePickerPopover } from "#components/ui/name-picker.tsx";
 import { SiteInitial } from "#components/ui/saved-item.tsx";
 import { Separator } from "#components/ui/separator.tsx";
 import { Skeleton } from "#components/ui/skeleton.tsx";
+import { groupsQuery } from "#features/groups/api/groups.ts";
+import { FolderPicker } from "#features/groups/components/folder-picker.tsx";
+import { TagPicker } from "#features/groups/components/tag-picker.tsx";
 import { getLinkQuery } from "#features/links/api/get-link.ts";
 import { linkContentQuery } from "#features/links/api/link-content.ts";
 import { LinkNotes, useNoteCount } from "#features/notes/components/link-notes.tsx";
@@ -54,7 +62,7 @@ import {
 	siteOf,
 	titleOf
 } from "./link-text.ts";
-import { linkSearch, useLinkView, viewPaths } from "./link-view.ts";
+import { linkSearch, useLinkView, viewLink } from "./link-view.ts";
 import { useLinkActions } from "./use-link-actions.ts";
 import { useRefetchLink } from "./use-refetch-link.ts";
 import { useAdjacentLinks } from "./use-adjacent-links.ts";
@@ -84,13 +92,16 @@ export function Reader({
 	const focus = useFocusMode();
 	const navigate = useNavigate();
 	const adjacent = useAdjacentLinks({ userId, view, linkId, note, focus: focus.on });
-	const { setFavorite, setArchived } = useLinkActions({
+	const actions = useLinkActions({
 		userId,
 		view,
 		openId: linkId,
 		leave: adjacent.leave
 	});
+	const { setFavorite, setArchived } = actions;
 	const desktop = useIsDesktop();
+	// What the sheet shows in place of the notes and details: on small screens a picker takes it over.
+	const [picking, setPicking] = useState<Picking | null>(null);
 	const [panelOpen, setPanelOpen] = useState(true);
 	const [sheetOpen, setSheetOpen] = useState(false);
 	const noteCount = useNoteCount(userId, linkId);
@@ -112,7 +123,7 @@ export function Reader({
 				event.preventDefault();
 				// Focus mode first, then the link: back to the list.
 				if (focus.on) focus.toggle();
-				else void navigate({ to: viewPaths[view] });
+				else void navigate(viewLink(view));
 			} else if (event.key === "F" && event.shiftKey) {
 				event.preventDefault();
 				focus.toggle();
@@ -251,24 +262,51 @@ export function Reader({
 						</section>
 						<Separator />
 						<h2 className="text-sm font-semibold">Details</h2>
-						<Details link={link} />
+						<Details userId={userId} link={link} actions={actions} />
 					</aside>
 				)}
 			</div>
 			{!desktop && (
 				<BottomSheet
 					open={sheetOpen}
-					onOpenChange={setSheetOpen}
-					title="Notes"
-					count={noteCount}
+					onOpenChange={(open) => {
+						setSheetOpen(open);
+						setPicking(null);
+					}}
+					title={picking === null ? "Notes" : picking === "folder" ? "Move to folder" : "Tags"}
+					count={picking === null ? noteCount : undefined}
+					onBack={picking === null ? undefined : () => setPicking(null)}
 					showClose
 				>
+					{picking === "folder" && (
+						<FolderPicker
+							sheet
+							userId={userId}
+							selected={link.folderId}
+							onPick={(folder) => actions.move(link, folder)}
+							onDone={() => setPicking(null)}
+						/>
+					)}
+					{picking === "tags" && (
+						<TagPicker
+							sheet
+							userId={userId}
+							selected={link.tagIds}
+							onAdd={(tag) => actions.addTag(link, tag)}
+							onRemove={(tag) => actions.removeTag(link, tag)}
+						/>
+					)}
 					{/* The padding leaves room for the focus rings, which the scroll area would cut off. */}
-					<div className="-mx-5 flex min-h-0 flex-col gap-4 overflow-y-auto px-5 py-1">
+					<div
+						className={cn(
+							"-mx-5 flex min-h-0 flex-col gap-4 overflow-y-auto px-5 py-1",
+							picking !== null && "hidden"
+						)}
+					>
 						<LinkNotes key={link.id} userId={userId} linkId={link.id} highlighted={note} />
 						<Separator />
 						<h2 className="text-sm font-semibold">Details</h2>
-						<Details link={link} />
+						<Details userId={userId} link={link} actions={actions} onPick={setPicking} />
 					</div>
 				</BottomSheet>
 			)}
@@ -442,7 +480,7 @@ function CloseButton() {
 			variant="ghost"
 			size="icon-touch"
 			nativeButton={false}
-			render={<RouterLink to={viewPaths[useLinkView()]} />}
+			render={<RouterLink {...viewLink(useLinkView())} />}
 			aria-label="Close"
 			title="Close (Esc)"
 		>
@@ -628,9 +666,34 @@ const publishedOf = (value: string) => {
 		: date.toLocaleDateString(undefined, { month: "long", year: "numeric" });
 };
 
-function Details({ link }: { readonly link: Link }) {
+type Picking = "folder" | "tags";
+type LinkActions = ReturnType<typeof useLinkActions>;
+
+// The folder and tags, which the user can change, then what is known about the page.
+function Details({
+	userId,
+	link,
+	actions,
+	onPick
+}: {
+	readonly userId: string;
+	readonly link: Link;
+	readonly actions: LinkActions;
+	/** In the sheet: shows a picker in its place. Without it, pickers open in a popover. */
+	readonly onPick?: (picking: Picking) => void;
+}) {
 	return (
 		<dl className="flex flex-col gap-3.5">
+			<Detail
+				icon={<FolderIcon />}
+				label="Folder"
+				value={<LinkFolder userId={userId} link={link} actions={actions} onPick={onPick} />}
+			/>
+			<Detail
+				icon={<Hash />}
+				label="Tags"
+				value={<LinkTags userId={userId} link={link} actions={actions} onPick={onPick} />}
+			/>
 			<Detail icon={<Globe />} label="Source" value={siteOf(link)} />
 			{link.article?.author && (
 				<Detail icon={<UserRound />} label="Author" value={link.article.author} />
@@ -661,17 +724,114 @@ function Detail({
 }: {
 	readonly icon: ReactNode;
 	readonly label: string;
-	readonly value: string;
+	readonly value: ReactNode;
 }) {
 	return (
 		<div className="flex items-start gap-2">
 			<span aria-hidden className="flex pt-0.5 text-content-tertiary [&_svg]:size-3.5">
 				{icon}
 			</span>
-			<div className="flex min-w-0 flex-col gap-0.5">
+			<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 				<dt className="text-xs text-content-tertiary">{label}</dt>
 				<dd className="text-sm wrap-anywhere">{value}</dd>
 			</div>
+		</div>
+	);
+}
+
+interface LinkGroupProps {
+	readonly userId: string;
+	readonly link: Link;
+	readonly actions: LinkActions;
+	readonly onPick: ((picking: Picking) => void) | undefined;
+}
+
+const folderNameOf = (
+	folders: ReadonlyArray<{ readonly id: string; readonly name: string }> | undefined,
+	id: FolderId | null
+) => (id === null ? "No folder" : (folders?.find((folder) => folder.id === id)?.name ?? "…"));
+
+// The link's folder, which opens the picker to move it.
+function LinkFolder({ userId, link, actions, onPick }: LinkGroupProps) {
+	const { data: folders } = useQuery(groupsQuery(userId, "folder"));
+	const [open, setOpen] = useState(false);
+	const name = folderNameOf(folders, link.folderId);
+	const muted = link.folderId === null;
+	if (onPick) {
+		return (
+			<NamePickerButton
+				className="mt-0.5"
+				look="wide"
+				value={name}
+				muted={muted}
+				aria-label={`Folder: ${name}`}
+				onClick={() => onPick("folder")}
+			/>
+		);
+	}
+	return (
+		<NamePickerPopover
+			trigger={<NamePickerButton value={name} muted={muted} />}
+			label={`Folder: ${name}`}
+			open={open}
+			onOpenChange={setOpen}
+		>
+			<FolderPicker
+				userId={userId}
+				selected={link.folderId}
+				onPick={(folder) => actions.move(link, folder)}
+				onDone={() => setOpen(false)}
+			/>
+		</NamePickerPopover>
+	);
+}
+
+// The link's tags, each opening its page, and "Add", which opens the picker to add and remove them.
+function LinkTags({ userId, link, actions, onPick }: LinkGroupProps) {
+	const { data: tags = [] } = useQuery(groupsQuery(userId, "tag"));
+	const view = useLinkView();
+	const add = (
+		<>
+			<Plus data-icon="inline-start" />
+			Add
+		</>
+	);
+	return (
+		<div className="flex flex-wrap items-center gap-2 pt-0.5 lg:gap-1.5">
+			{tags
+				.filter((tag) => link.tagIds.some((id) => id === tag.id))
+				.map((tag) => (
+					<Badge
+						key={tag.id}
+						variant={view === `tag-${tag.id}` ? "outline" : "secondary"}
+						size="touch"
+						className="max-w-full"
+						render={<RouterLink {...viewLink(`tag-${tag.id}`)} />}
+					>
+						<span className="truncate">{tag.name}</span>
+					</Badge>
+				))}
+			{onPick ? (
+				<Button variant="outline" size="sm" aria-label="Add tags" onClick={() => onPick("tags")}>
+					{add}
+				</Button>
+			) : (
+				<NamePickerPopover
+					trigger={
+						<Button variant="outline" size="xs">
+							{add}
+						</Button>
+					}
+					label="Add tags"
+				>
+					<TagPicker
+						userId={userId}
+						selected={link.tagIds}
+						onAdd={(tag) => actions.addTag(link, tag)}
+						onRemove={(tag) => actions.removeTag(link, tag)}
+					/>
+				</NamePickerPopover>
+			)}
 		</div>
 	);
 }

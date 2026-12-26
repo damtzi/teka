@@ -50,18 +50,21 @@ const initials = (name: string) =>
 		.join("");
 
 // Teka's inset sidebar (DESIGN.md, Layout): the pages, then Settings and the account, whose menu
-// has Sign out. The Folders and Tags groups come with them (plan stage 6). Below md it is a 288px
+// has Sign out. The pages and the Folders and Tags groups scroll; the rest stays in view. Below md it is a 288px
 // sheet with the logo and a close Button on top, and it closes when a page is picked (DESIGN.md,
 // Responsive). Paper: AppSidebar, and "Sidebar sheet, phone".
 function AppSidebar({
 	user,
 	onSignOut,
 	signingOut = false,
+	groups,
 	...props
 }: React.ComponentProps<typeof Sidebar> & {
 	readonly user: { readonly name: string; readonly email: string };
 	readonly onSignOut: () => void;
 	readonly signingOut?: boolean;
+	/** The Folders and Tags groups, under the pages. */
+	readonly groups?: React.ReactNode;
 }) {
 	const pathname = useRouterState({
 		// An open link belongs to the page whose list it was opened from (ADR 10).
@@ -104,6 +107,7 @@ function AppSidebar({
 						))}
 					</SidebarMenu>
 				</SidebarGroup>
+				{groups}
 			</SidebarContent>
 			<SidebarFooter>
 				<SidebarMenu>

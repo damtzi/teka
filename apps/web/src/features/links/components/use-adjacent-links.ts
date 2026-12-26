@@ -4,7 +4,7 @@ import type { Link, LinkId, Note, NoteId } from "@teka/domain";
 import { useMemo } from "react";
 import { listLinksQuery } from "#features/links/api/list-links.ts";
 import { listNotesQuery } from "#features/notes/api/list-notes.ts";
-import { linkSearch, type PageView, viewPaths } from "./link-view.ts";
+import { linkSearch, type PageView, viewLink } from "./link-view.ts";
 
 // A row of the list: a link, or on the Notes page a note of a link.
 interface Entry {
@@ -90,7 +90,7 @@ export function useAdjacentLinks({
 		leave: async () => {
 			const target = next ?? (loadsNext ? await loadNext() : undefined) ?? previous;
 			if (target) void open(target);
-			else void navigate({ to: viewPaths[view] });
+			else void navigate(viewLink(view));
 		}
 	};
 }

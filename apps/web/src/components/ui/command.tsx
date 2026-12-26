@@ -62,15 +62,25 @@ function CommandDialog({
 
 function CommandInput({
 	className,
+	touch = false,
 	...props
-}: React.ComponentProps<typeof CommandPrimitive.Input>) {
+}: React.ComponentProps<typeof CommandPrimitive.Input> & {
+	/** In a phone's sheet: 44px high, with 16px text (iOS zooms into smaller fields). */
+	touch?: boolean;
+}) {
 	return (
-		<div data-slot="command-input-wrapper" className="p-1 pb-0">
-			<InputGroup className="h-8! rounded-lg! border-border-default bg-surface-sunken shadow-none! *:data-[slot=input-group-addon]:pl-2!">
+		<div data-slot="command-input-wrapper" className={cn("p-1 pb-0", touch && "p-0.5")}>
+			<InputGroup
+				className={cn(
+					"h-8! rounded-lg! border-border-default bg-surface-sunken shadow-none! *:data-[slot=input-group-addon]:pl-2!",
+					touch && "h-11!"
+				)}
+			>
 				<CommandPrimitive.Input
 					data-slot="command-input"
 					className={cn(
-						"w-full text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50",
+						touch ? "text-base" : "text-sm",
+						"w-full outline-hidden disabled:cursor-not-allowed disabled:opacity-50",
 						className
 					)}
 					{...props}
