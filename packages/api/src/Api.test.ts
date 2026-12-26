@@ -367,12 +367,13 @@ describe("PATCH /api/links/:id", () => {
 		assert.strictEqual((await response.json()).archivedAt, "2026-12-08T10:00:00.000Z");
 	});
 
-	it("takes a title on one line, and null or spaces for none", async () => {
-		const titleOf = async (title: string | null) =>
-			(await (await request("PATCH", `/api/links/${linkId}`, { title })).json()).title;
-		assert.strictEqual(await titleOf(" My\ntitle "), "My title");
-		assert.isNull(await titleOf("  "));
-		assert.isNull(await titleOf(null));
+	it.each([
+		[" My\ntitle ", "My title"],
+		["  ", null],
+		[null, null]
+	])("takes the title %j as %j", async (title, stored) => {
+		const response = await request("PATCH", `/api/links/${linkId}`, { title });
+		assert.strictEqual((await response.json()).title, stored);
 	});
 
 	it.each([{}, { archived: "yes" }, { title: "a".repeat(linkTitleMaxLength + 1) }])(
