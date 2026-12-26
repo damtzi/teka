@@ -7,9 +7,11 @@ import {
 	ExternalLink,
 	Heart,
 	LoaderCircle,
-	RefreshCw
+	Pencil,
+	RefreshCw,
+	Trash2
 } from "lucide-react";
-import type { ReactElement, ReactNode } from "react";
+import { type ReactElement, type ReactNode, useRef } from "react";
 import { Button } from "#components/ui/button.tsx";
 import {
 	DropdownMenu,
@@ -29,7 +31,7 @@ import { Skeleton } from "#components/ui/skeleton.tsx";
 // excerpt and reading time. Failed and blocked rows show Retry, as a sibling of the link (a button
 // can't sit inside an <a>).
 //
-// Favorite and archive (plan stage 4) are siblings of the link too: two Buttons on hover or keyboard focus
+// Favorite, archive, edit title and delete are siblings of the link too: Buttons on hover or keyboard focus
 // with a mouse, and a `…` menu that is always there on phones and touch screens.
 function SavedItem({
 	render,
@@ -52,6 +54,8 @@ function SavedItem({
 	reader,
 	onFavorite,
 	onArchive,
+	onEditTitle,
+	onDelete,
 	className
 }: {
 	/** The row's link, such as <Link to="/links/$linkId" params={{ linkId }} />. */
@@ -88,10 +92,16 @@ function SavedItem({
 	readonly onFavorite: () => void;
 	/** Archives, or moves back to Home when `archived`. */
 	readonly onArchive: () => void;
+	/** Opens the title for editing, in the reader. */
+	readonly onEditTitle: () => void;
+	/** Deletes the link, after asking. */
+	readonly onDelete: () => void;
 	readonly className?: string;
 }) {
 	const ready = status === "ready";
 	const problem = status === "failed" || status === "blocked";
+	// The closing menu gives the focus back to its Button, which would take it from the title's field.
+	const toTitle = useRef(false);
 	return (
 		<div role="listitem" className={cn("group/row relative flex flex-col", className)}>
 			<Item
@@ -100,9 +110,9 @@ function SavedItem({
 			>
 				<span
 					className={cn(
-						"flex min-w-0 items-center gap-1.5 pr-8 text-xs text-content-secondary md:pointer-fine:pr-0 md:pointer-fine:group-hover/row:pr-15 md:pointer-fine:group-has-focus-visible/row:pr-15",
+						"flex min-w-0 items-center gap-1.5 pr-8 text-xs text-content-secondary md:pointer-fine:pr-0 md:pointer-fine:group-hover/row:pr-30 md:pointer-fine:group-has-focus-visible/row:pr-30",
 						reader &&
-							"md:pointer-fine:group-hover/row:pr-22 md:pointer-fine:group-has-focus-visible/row:pr-22"
+							"md:pointer-fine:group-hover/row:pr-37.5 md:pointer-fine:group-has-focus-visible/row:pr-37.5"
 					)}
 				>
 					<SiteInitial site={site} />
@@ -192,6 +202,24 @@ function SavedItem({
 				>
 					<Archive />
 				</Button>
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					aria-label={`Edit the title of “${title}”`}
+					title="Edit title"
+					onClick={onEditTitle}
+				>
+					<Pencil />
+				</Button>
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					aria-label={`Delete “${title}”`}
+					title="Delete link"
+					onClick={onDelete}
+				>
+					<Trash2 />
+				</Button>
 			</div>
 			<div className="absolute top-0.5 right-0.5 flex md:pointer-fine:hidden">
 				<DropdownMenu>
@@ -201,7 +229,15 @@ function SavedItem({
 					>
 						<Ellipsis />
 					</DropdownMenuTrigger>
-					<DropdownMenuContent align="end" className="w-50">
+					<DropdownMenuContent
+						align="end"
+						className="w-50"
+						finalFocus={() => {
+							const keep = toTitle.current;
+							toTitle.current = false;
+							return !keep;
+						}}
+					>
 						{reader && (
 							<DropdownMenuItem className="h-9" render={reader}>
 								<BookOpen />
@@ -222,6 +258,20 @@ function SavedItem({
 						>
 							<ExternalLink />
 							Open original
+						</DropdownMenuItem>
+						<DropdownMenuItem
+							className="h-9"
+							onClick={() => {
+								toTitle.current = true;
+								onEditTitle();
+							}}
+						>
+							<Pencil />
+							Edit title
+						</DropdownMenuItem>
+						<DropdownMenuItem variant="destructive" className="h-9" onClick={onDelete}>
+							<Trash2 />
+							Delete link
 						</DropdownMenuItem>
 					</DropdownMenuContent>
 				</DropdownMenu>

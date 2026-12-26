@@ -1,6 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link as RouterLink, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
-import type { FolderId, Link, LinkId, NoteId } from "@teka/domain";
+import {
+	type FolderId,
+	type Link,
+	type LinkId,
+	linkTitleMaxLength,
+	type NoteId
+} from "@teka/domain";
 import { cn } from "cn";
 import {
 	Archive,
@@ -10,6 +16,8 @@ import {
 	CircleAlert,
 	ChevronUp,
 	Clock,
+	Copy,
+	Ellipsis,
 	ExternalLink,
 	Folder as FolderIcon,
 	Globe,
@@ -20,17 +28,26 @@ import {
 	Maximize2,
 	Minimize2,
 	PanelRight,
+	Pencil,
 	Plus,
 	RefreshCw,
 	Text as TextIcon,
+	Trash2,
 	UserRound,
 	X
 } from "lucide-react";
-import { DateTime } from "effect";
-import { useEffect, useState, type ReactNode } from "react";
+import { DateTime, Predicate } from "effect";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { toast } from "sonner";
 import { Badge } from "#components/ui/badge.tsx";
 import { BottomSheet } from "#components/ui/bottom-sheet.tsx";
 import { Button } from "#components/ui/button.tsx";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger
+} from "#components/ui/dropdown-menu.tsx";
 import {
 	Empty,
 	EmptyContent,
@@ -44,11 +61,13 @@ import { NamePickerButton, NamePickerPopover } from "#components/ui/name-picker.
 import { SiteInitial } from "#components/ui/saved-item.tsx";
 import { Separator } from "#components/ui/separator.tsx";
 import { Skeleton } from "#components/ui/skeleton.tsx";
+import { TitleField } from "#components/ui/title-field.tsx";
 import { groupsQuery } from "#features/groups/api/groups.ts";
 import { FolderPicker } from "#features/groups/components/folder-picker.tsx";
 import { TagPicker } from "#features/groups/components/tag-picker.tsx";
 import { getLinkQuery } from "#features/links/api/get-link.ts";
 import { linkContentQuery } from "#features/links/api/link-content.ts";
+import { draftsOf, subscribeToDrafts } from "#features/notes/api/drafts.ts";
 import { LinkNotes, useNoteCount } from "#features/notes/components/link-notes.tsx";
 import { useReadingPreferences } from "#features/settings/api/reading-preferences.ts";
 import { useIsDesktop } from "#hooks/use-media-query.ts";
@@ -58,11 +77,14 @@ import {
 	addressOf,
 	failureTextOf,
 	lowerFirst,
+	pageTitleOf,
 	readingTimeOf,
 	savedDateOf,
 	siteOf,
-	titleOf
+	titleOf,
+	typedTitleOf
 } from "./link-text.ts";
+import { useLinkEditing } from "./link-editing.tsx";
 import { linkSearch, useLinkView, viewLink } from "./link-view.ts";
 import { useLinkActions } from "./use-link-actions.ts";
 import { useRefetchLink } from "./use-refetch-link.ts";
@@ -75,7 +97,7 @@ import { useAdjacentLinks } from "./use-adjacent-links.ts";
 // and "Home – link not found".
 //
 // Keys: `Esc` leaves focus mode, or else closes the link; `⇧F` turns focus mode on and off; `f` makes
-// the link a favorite or not; `e` archives it or moves it back to Home.
+// the link a favorite or not; `e` archives it or moves it back to Home; `r` edits its title.
 export function Reader({
 	userId,
 	linkId,
@@ -88,7 +110,11 @@ export function Reader({
 }) {
 	const queryClient = useQueryClient();
 	// The loader made sure it is in the cache, so `data` is there on the first render.
-	const { data: link } = useQuery(getLinkQuery(queryClient, userId, linkId));
+	const { data, error } = useQuery(getLinkQuery(queryClient, userId, linkId));
+	// Deleted while it was open here: asking for it again answered 404 (ADR 10).
+	const gone = Predicate.isTagged(error, "LinkNotFound");
+	const link = gone ? undefined : data;
+	const { editingId, editTitle, stopEditing, askToDelete } = useLinkEditing();
 	const view = useLinkView();
 	const focus = useFocusMode();
 	const navigate = useNavigate();
@@ -137,13 +163,18 @@ export function Reader({
 				} else if (isShortcut(event, "archive")) {
 					event.preventDefault();
 					void setArchived(link, link.archivedAt === null);
+				} else if (isShortcut(event, "editTitle")) {
+					// Or the field would get the "r".
+					event.preventDefault();
+					editTitle(link);
 				}
 			}
 		};
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [focus, navigate, view, link, setFavorite, setArchived]);
+	}, [focus, navigate, view, link, setFavorite, setArchived, editTitle]);
 
+	if (gone) return <LinkGone linkId={linkId} />;
 	if (link === undefined) return <ReaderPending />;
 
 	const showPanel = desktop && panelOpen && !focus.on;
@@ -216,6 +247,19 @@ export function Reader({
 						>
 							<Archive />
 						</ToolbarButton>
+						{/* Seven Buttons and the arrows don't fit on a phone: there, these two are in a menu. */}
+						<div className="flex gap-0.5 max-md:hidden">
+							<ToolbarButton
+								label="Edit title"
+								shortcut="editTitle"
+								onClick={() => editTitle(link)}
+							>
+								<Pencil />
+							</ToolbarButton>
+							<ToolbarButton label="Delete link" onClick={() => askToDelete(link)}>
+								<Trash2 />
+							</ToolbarButton>
+						</div>
 						{openOriginal}
 						<ToolbarButton
 							label={
@@ -233,6 +277,7 @@ export function Reader({
 						<ToolbarButton label="Focus mode" shortcut="focus" onClick={focus.toggle}>
 							<Maximize2 />
 						</ToolbarButton>
+						<LinkMenu onEditTitle={() => editTitle(link)} onDelete={() => askToDelete(link)} />
 					</>
 				)}
 			</Toolbar>
@@ -244,7 +289,22 @@ export function Reader({
 			)}
 			<div className="flex min-h-0 flex-1">
 				<div className="min-w-0 flex-1 overflow-y-auto">
-					<Article userId={userId} link={link} />
+					<Article
+						userId={userId}
+						link={link}
+						titleField={
+							editingId === link.id && (
+								<LinkTitleField
+									link={link}
+									onSave={(title) => {
+										stopEditing();
+										actions.setTitle(link, title);
+									}}
+									onCancel={stopEditing}
+								/>
+							)
+						}
+					/>
 				</div>
 				{showPanel && (
 					<aside
@@ -339,17 +399,66 @@ export function LinkNotFoundView() {
 		<ReaderMessage
 			title="Link not found"
 			description="It may have been deleted, or the address is wrong."
-			action={
-				<Button
-					variant="outline"
-					nativeButton={false}
-					render={<RouterLink to="/" />}
-					className="max-md:h-9"
-				>
-					Back to Home
-				</Button>
-			}
+			action={<BackToHome />}
 		/>
+	);
+}
+
+const BackToHome = () => (
+	<Button
+		variant="outline"
+		nativeButton={false}
+		render={<RouterLink to="/" />}
+		className="max-md:h-9"
+	>
+		Back to Home
+	</Button>
+);
+
+const copyNote = (text: string) =>
+	navigator.clipboard.writeText(text).then(
+		() => toast("Note copied"),
+		() => toast("Couldn’t copy. Select the text instead.")
+	);
+
+// The open link was deleted in another tab or on another device. It stays until the user moves on, and so does
+// the text of a note that wasn't saved.
+function LinkGone({ linkId }: { readonly linkId: LinkId }) {
+	const drafts = useSyncExternalStore(
+		(listener) => subscribeToDrafts(linkId, listener),
+		() => draftsOf(linkId)
+	);
+	return (
+		<ReaderMessage
+			icon={<Trash2 />}
+			title="This link was deleted"
+			description="You deleted it in another tab or on another device."
+			action={<BackToHome />}
+		>
+			{drafts
+				.filter((draft) => draft.text.trim() !== "")
+				.map((draft) => (
+					<section
+						key={draft.id}
+						aria-label="Your unsaved note"
+						className="flex w-full max-w-96 flex-col items-start gap-2 rounded-md bg-surface-sunken p-3"
+					>
+						<h2 className="text-xs text-content-tertiary">Your unsaved note</h2>
+						<p className="max-h-80 w-full overflow-y-auto text-sm wrap-anywhere whitespace-pre-wrap">
+							{draft.text}
+						</p>
+						<Button
+							variant="outline"
+							size="sm"
+							className="max-md:h-9"
+							onClick={() => void copyNote(draft.text)}
+						>
+							<Copy data-icon="inline-start" />
+							Copy
+						</Button>
+					</section>
+				))}
+		</ReaderMessage>
 	);
 }
 
@@ -370,25 +479,28 @@ export function LinkUnavailableView() {
 }
 
 function ReaderMessage({
+	icon = <LinkIcon />,
 	title,
 	description,
-	action
+	action,
+	children
 }: {
+	readonly icon?: ReactNode;
 	readonly title: string;
 	readonly description: string;
 	readonly action: ReactNode;
+	/** Below the message. */
+	readonly children?: ReactNode;
 }) {
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
 			<Toolbar>
 				<CloseButton />
 			</Toolbar>
-			<div className="flex flex-1 items-center justify-center px-6 pb-20 md:pb-0">
-				<Empty>
+			<div className="flex min-h-0 flex-1 flex-col items-center justify-center-safe overflow-y-auto px-6 pb-20 md:pb-6">
+				<Empty className="flex-none">
 					<EmptyHeader>
-						<EmptyMedia variant="icon">
-							<LinkIcon />
-						</EmptyMedia>
+						<EmptyMedia variant="icon">{icon}</EmptyMedia>
 						<EmptyTitle>
 							<h1>{title}</h1>
 						</EmptyTitle>
@@ -396,6 +508,7 @@ function ReaderMessage({
 					</EmptyHeader>
 					<EmptyContent>{action}</EmptyContent>
 				</Empty>
+				{children}
 			</div>
 		</div>
 	);
@@ -475,6 +588,54 @@ function ToolbarButton({
 	);
 }
 
+// Edit title and delete, on phones.
+function LinkMenu({
+	onEditTitle,
+	onDelete
+}: {
+	readonly onEditTitle: () => void;
+	readonly onDelete: () => void;
+}) {
+	// The closing menu gives the focus back to its Button, which would take it from the title's field.
+	const toTitle = useRef(false);
+	return (
+		<div className="flex md:hidden">
+			<DropdownMenu>
+				<DropdownMenuTrigger
+					render={<Button variant="ghost" size="icon-touch" />}
+					aria-label="More for this link"
+				>
+					<Ellipsis />
+				</DropdownMenuTrigger>
+				<DropdownMenuContent
+					align="end"
+					className="w-50"
+					finalFocus={() => {
+						const keep = toTitle.current;
+						toTitle.current = false;
+						return !keep;
+					}}
+				>
+					<DropdownMenuItem
+						className="h-9"
+						onClick={() => {
+							toTitle.current = true;
+							onEditTitle();
+						}}
+					>
+						<Pencil />
+						Edit title
+					</DropdownMenuItem>
+					<DropdownMenuItem variant="destructive" className="h-9" onClick={onDelete}>
+						<Trash2 />
+						Delete link
+					</DropdownMenuItem>
+				</DropdownMenuContent>
+			</DropdownMenu>
+		</div>
+	);
+}
+
 // Back to the list: an arrow on phones, where the reader replaces the list, a cross from md up.
 function CloseButton() {
 	return (
@@ -500,12 +661,55 @@ function ArticleColumn({ children }: { readonly children: ReactNode }) {
 	);
 }
 
-function Article({ userId, link }: { readonly userId: string; readonly link: Link }) {
+// The title while it is edited. It starts with the title on screen, unless that is only the address.
+function LinkTitleField({
+	link,
+	onSave,
+	onCancel
+}: {
+	readonly link: Link;
+	/** With `null` to go back to the page's own title. */
+	readonly onSave: (title: string | null) => void;
+	readonly onCancel: () => void;
+}) {
+	const pageTitle = link.article?.title ?? null;
+	return (
+		<>
+			<h1 className="sr-only">{titleOf(link)}</h1>
+			<TitleField
+				label="Title"
+				initial={link.title ?? pageTitle ?? ""}
+				placeholder={pageTitleOf(link)}
+				hint={
+					pageTitle === null
+						? "Leave it empty to show the address."
+						: "Leave it empty to use the page’s own title."
+				}
+				maxLength={linkTitleMaxLength}
+				onSave={(typed) => onSave(typedTitleOf(link, typed))}
+				onCancel={onCancel}
+			/>
+		</>
+	);
+}
+
+function Article({
+	userId,
+	link,
+	titleField
+}: {
+	readonly userId: string;
+	readonly link: Link;
+	/** In place of the title, while it is edited. */
+	readonly titleField: ReactNode;
+}) {
 	const site = siteOf(link);
 	const readingTime = readingTimeOf(link);
 	return (
 		<ArticleColumn>
-			<h1 className="text-xl font-semibold tracking-tight wrap-anywhere">{titleOf(link)}</h1>
+			{titleField || (
+				<h1 className="text-xl font-semibold tracking-tight wrap-anywhere">{titleOf(link)}</h1>
+			)}
 			<p className="flex items-center gap-2 text-sm text-content-secondary">
 				<SiteInitial site={site} />
 				<span className="min-w-0">

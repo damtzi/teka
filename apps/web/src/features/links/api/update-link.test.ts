@@ -160,6 +160,14 @@ describe("updateLinkMutation", () => {
 		assert.deepStrictEqual(home?.pages[0]?.links[1]?.favoritedAt, at("20T10:00"));
 	});
 
+	it("doesn't put back a link that was deleted meanwhile", async () => {
+		const done = update(link(2), { archived: true });
+		await sent(1);
+		patches[0]!.answer(Response.json({ _tag: "LinkNotFound" }, { status: 404 }));
+		await done;
+		assert.deepStrictEqual(shown("home"), [["Link 3", "Link 1"]]);
+	});
+
 	it("ignores pushes until its changes are done, then refetches the lists", async () => {
 		const stale = () => client.getQueryState(listLinksQuery(user, "home").queryKey)?.isInvalidated;
 		const done = update(link(2), { archived: true });

@@ -51,7 +51,8 @@ export const withChanges = (link: Link, changes: LinkEdit, now: DateTime.Utc) =>
 		...link,
 		favoritedAt: date(link.favoritedAt, changes.favorited),
 		archivedAt: date(link.archivedAt, changes.archived),
-		folderId: changes.folderId === undefined ? link.folderId : changes.folderId
+		folderId: changes.folderId === undefined ? link.folderId : changes.folderId,
+		title: changes.title === undefined ? link.title : changes.title
 	});
 };
 

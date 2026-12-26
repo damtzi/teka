@@ -63,16 +63,16 @@ export function useAdjacentLinks({
 			search: linkSearch(view, { focus, note: entry.note })
 		});
 
-	const loadNext = async (): Promise<Entry | undefined> => {
+	const loadNext = async (): Promise<ReadonlyArray<Entry>> => {
 		if (inNotes) {
 			const result = await notes.fetchNextPage();
-			const first = result.isError ? undefined : result.data?.pages.at(-1)?.notes[0];
-			return first && ofNote(first);
+			return (result.isError ? undefined : result.data?.pages.at(-1)?.notes)?.map(ofNote) ?? [];
 		}
 		const result = await links.fetchNextPage();
-		const first = result.isError ? undefined : result.data?.pages.at(-1)?.links[0];
-		return first && ofLink(first);
+		return (result.isError ? undefined : result.data?.pages.at(-1)?.links)?.map(ofLink) ?? [];
 	};
+	// In Notes, a link's other notes leave the list with it.
+	const isOther = (entry: Entry) => entry.linkId !== linkId;
 
 	return {
 		hasPrevious: previous !== undefined,
@@ -83,14 +83,17 @@ export function useAdjacentLinks({
 		goNext: async () => {
 			if (next) return void open(next);
 			if (!loadsNext || list.isFetchingNextPage) return;
-			const first = await loadNext();
+			const [first] = await loadNext();
 			if (first) void open(first);
 		},
 		/** Moves off the open link before it leaves the list: the next, else the previous, else the list. */
 		leave: async () => {
-			const target = next ?? (loadsNext ? await loadNext() : undefined) ?? previous;
-			if (target) void open(target);
-			else void navigate(viewLink(view));
+			const after = index >= 0 ? all.slice(index + 1).find(isOther) : undefined;
+			const target =
+				after ??
+				(index >= 0 && list.hasNextPage ? (await loadNext()).find(isOther) : undefined) ??
+				all.slice(0, Math.max(index, 0)).findLast(isOther);
+			await (target ? open(target) : navigate(viewLink(view)));
 		}
 	};
 }

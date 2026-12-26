@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Folder, Link, LinkId } from "@teka/domain";
-import { DateTime } from "effect";
+import { DateTime, Predicate } from "effect";
 import { toast } from "sonner";
 import { groupOf } from "#features/groups/api/group-view.ts";
 import { dateIn, type LinkEdit, type TagOn, withChanges } from "#features/links/api/place-link.ts";
@@ -8,7 +8,7 @@ import { updateLinkMutation } from "#features/links/api/update-link.ts";
 import { titleOf } from "./link-text.ts";
 import type { PageView } from "./link-view.ts";
 
-// Favorite and archive, from a row, the reader or the keyboard, and move and tag, from the details. The
+// Favorite, archive and rename, from a row, the reader or the keyboard, and move and tag, from the details. The
 // change shows at once, and a toast offers Undo when the link left the list the user is looking at, or was
 // archived. If the server can't save it the link goes back, and the toast says so.
 
@@ -54,6 +54,20 @@ export function useLinkActions({
 		});
 	};
 
+	// The new title is on screen already, so there is only something to say when it fails. "Try again" sends the
+	// same text, so it isn't lost.
+	const setTitle = (link: Link, title: string | null) => {
+		if (title === link.title) return;
+		update({ link, changes: { title } }).catch((error: unknown) => {
+			if (Predicate.isTagged(error, "LinkNotFound")) return;
+			toast("Couldn’t save the title.", {
+				id: link.id,
+				duration: 8000,
+				action: { label: "Try again", onClick: () => setTitle(link, title) }
+			});
+		});
+	};
+
 	const inFolder = (id: string | null) => {
 		const group = groupOf(view);
 		return group?.kind === "folder" && group.id === id;
@@ -64,6 +78,7 @@ export function useLinkActions({
 	};
 
 	return {
+		setTitle,
 		// Losing its row must not close the article: the heart is still there to press again.
 		setFavorite: (link: Link, favorited: boolean) => {
 			const added = "Couldn’t add to favorites.";

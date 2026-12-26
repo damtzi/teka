@@ -51,7 +51,9 @@ export function LinkList({
 	view,
 	openId,
 	onFavorite,
-	onArchive
+	onArchive,
+	onEditTitle,
+	onDelete
 }: {
 	readonly userId: string;
 	readonly view: LinkListView;
@@ -59,6 +61,9 @@ export function LinkList({
 	readonly openId: LinkId | undefined;
 	readonly onFavorite: (link: LinkData, favorite: boolean) => void;
 	readonly onArchive: (link: LinkData, archived: boolean) => void;
+	readonly onEditTitle: (link: LinkData) => void;
+	/** Asks first. */
+	readonly onDelete: (link: LinkData) => void;
 }) {
 	const links = useInfiniteQuery(listLinksQuery(userId, view));
 	const retry = useRefetchLink(userId);
@@ -171,6 +176,8 @@ export function LinkList({
 											original={link.url.href}
 											onFavorite={() => onFavorite(link, link.favoritedAt === null)}
 											onArchive={() => onArchive(link, link.archivedAt === null)}
+											onEditTitle={() => onEditTitle(link)}
+											onDelete={() => onDelete(link)}
 											status={link.status}
 											statusText={statusLineOf(link)}
 											onRetry={() => retry.mutate(link.id)}

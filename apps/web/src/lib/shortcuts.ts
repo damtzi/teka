@@ -22,6 +22,7 @@ export const shortcuts = {
 	previous: { label: "Previous link", group: "Links", key: "k" },
 	favorite: { label: "Favorite", group: "Links", key: "f" },
 	archive: { label: "Archive", group: "Links", key: "e" },
+	editTitle: { label: "Edit title", group: "Links", key: "r" },
 	focus: { label: "Focus mode", group: "Links", key: "F", shift: true },
 	close: {
 		label: "Leave focus mode, or close the link",

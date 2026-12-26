@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { LinkId, NoteId } from "@teka/domain";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, assert, beforeEach, it, vi } from "vitest";
+import { clearDrafts } from "#features/notes/api/drafts.ts";
+import { applyLiveMessage } from "#features/links/api/live-updates.ts";
 import { routeTree } from "../../../route-tree.gen.ts";
 
 // The signed-in app at an address, over a fake Worker: the session, the list and `GET /links/:id`.
@@ -99,14 +101,22 @@ const notesApi = async (method: string, url: URL, body: () => Promise<Partial<St
 };
 
 // What the user changed on a link (PATCH), kept by the fake Worker. `down` makes a change fail.
-let changed: Record<string, { favoritedAt?: string | null; archivedAt?: string | null }> = {};
+let changed: Record<
+	string,
+	{ favoritedAt?: string | null; archivedAt?: string | null; title?: string | null }
+> = {};
+let deleted: Array<string> = [];
 let down = false;
 const date = (on: boolean) => (on ? "2026-12-24T10:00:00.000Z" : null);
-const stored = () => links.map((link) => ({ ...link, ...changed[link.id] }));
+const stored = () =>
+	links
+		.filter((link) => !deleted.includes(link.id))
+		.map((link) => ({ ...link, ...changed[link.id] }));
 
 beforeEach(() => {
 	requests = [];
 	changed = {};
+	deleted = [];
 	notes = [];
 	down = false;
 	// jsdom doesn't scroll.
@@ -157,8 +167,14 @@ beforeEach(() => {
 			changed[id!] = {
 				...changed[id!],
 				...("favorited" in body && { favoritedAt: date(body.favorited) }),
-				...("archived" in body && { archivedAt: date(body.archived) })
+				...("archived" in body && { archivedAt: date(body.archived) }),
+				...("title" in body && { title: body.title })
 			};
+		}
+		if (method === "DELETE") {
+			deleted.push(id!);
+			notes = notes.filter((note) => note.linkId !== id);
+			return new Response(null, { status: 204 });
 		}
 		const link = stored().find((candidate) => candidate.id === id);
 		return link ? Response.json(link) : Response.json({ _tag: "LinkNotFound" }, { status: 404 });
@@ -167,6 +183,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	toast.dismiss();
+	clearDrafts();
 	cleanup();
 	vi.unstubAllGlobals();
 });
@@ -474,4 +491,165 @@ it("offers to open a link that is already saved, in the archive", async () => {
 	assert.deepStrictEqual(router.state.location.search, { in: "archived" });
 	await vi.waitFor(() => assert.isNull(screen.queryByRole("dialog")));
 	assert.deepStrictEqual(Object.keys(changed), [links[0]!.id]);
+});
+
+// Editing the title and deleting. Both the wide and the phone controls are in the page: jsdom has no CSS.
+
+const heading = (name: string) => screen.findByRole("heading", { name });
+const titleField = () => screen.findByLabelText("Title") as Promise<HTMLTextAreaElement>;
+const click = (name: string) =>
+	act(async () => void fireEvent.click(screen.getByRole("button", { name })));
+
+it("edits the title with r and Enter, in the reader and the list", async () => {
+	await open(`/links/${links[0]!.id}`);
+	await heading("Local-first software");
+	await press("r");
+	const field = await titleField();
+	assert.strictEqual(field.value, "Local-first software");
+	await type(field, "Mine\nnow");
+	await key(field, "Enter");
+	await heading("Mine now");
+	await vi.waitFor(() => assert.strictEqual(changed[links[0]!.id]?.title, "Mine now"));
+	await vi.waitFor(() => assert.isNotNull(row("Mine now")));
+});
+
+it("cancels with Esc and keeps the link open", async () => {
+	const router = await open(`/links/${links[0]!.id}`);
+	await heading("Local-first software");
+	await click("Edit title");
+	const field = await titleField();
+	await type(field, "Never mind");
+	await key(field, "Escape");
+	await vi.waitFor(() => assert.isNull(screen.queryByLabelText("Title")));
+	await heading("Local-first software");
+	assert.isUndefined(changed[links[0]!.id]);
+	assert.strictEqual(router.state.location.pathname, `/links/${links[0]!.id}`);
+});
+
+it("goes back to the page's title when saved empty, by clicking away", async () => {
+	await open(`/links/${links[0]!.id}`);
+	await heading("Local-first software");
+	await press("r");
+	const field = await titleField();
+	assert.strictEqual(field.placeholder, links[0]!.article!.title);
+	await type(field, " ");
+	await act(async () => void fireEvent.blur(field));
+	await heading(links[0]!.article!.title);
+	await vi.waitFor(() => assert.isNull(changed[links[0]!.id]!.title));
+});
+
+it("puts the old title back when saving fails, and sends the same text again", async () => {
+	await open(`/links/${links[0]!.id}`);
+	await heading("Local-first software");
+	await press("r");
+	const field = await titleField();
+	await type(field, "Precious");
+	down = true;
+	await key(field, "Enter");
+	const said = (await screen.findByText("Couldn’t save the title.")).closest("li")!;
+	await heading("Local-first software");
+	down = false;
+	await act(
+		async () => void fireEvent.click(within(said).getByRole("button", { name: "Try again" }))
+	);
+	await heading("Precious");
+	await vi.waitFor(() => assert.strictEqual(changed[links[0]!.id]?.title, "Precious"));
+});
+
+it("opens a link from its row with the title being edited, and stops when another opens", async () => {
+	const router = await open("/");
+	await screen.findByText("Cloudflare D1 docs");
+	await click("Edit the title of “Cloudflare D1 docs”");
+	assert.strictEqual((await titleField()).value, "Cloudflare D1 docs");
+	assert.strictEqual(router.state.location.pathname, `/links/${links[1]!.id}`);
+	await act(() =>
+		router.navigate({ to: "/links/$linkId", params: { linkId: LinkId.make(links[0]!.id) } })
+	);
+	await heading("Local-first software");
+	assert.isNull(screen.queryByLabelText("Title"));
+});
+
+it("asks, deletes the open link and moves to the next, without saying it was deleted", async () => {
+	notes = [written(1, links[0]!.id, "One")];
+	const router = await open(`/links/${links[0]!.id}`);
+	await heading("Local-first software");
+	await screen.findByText("Cloudflare D1 docs");
+	await click("Delete link");
+	const dialog = await screen.findByRole("alertdialog", { name: "Delete “Local-first software”?" });
+	assert.include(dialog.textContent, "This can’t be undone.");
+	assert.deepStrictEqual(deleted, []);
+
+	// The push about its own delete arrives before the answer.
+	const original = fetch;
+	vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+		const response = await original(input, init);
+		const method = input instanceof Request ? input.method : init?.method;
+		if (method === "DELETE") {
+			const push = JSON.stringify({ _tag: "LinkRemoved", id: links[0]!.id });
+			await applyLiveMessage(router.options.context.queryClient, "user-1", push);
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			assert.isNull(screen.queryByText("This link was deleted"));
+		}
+		return response;
+	});
+	fireEvent.click(within(dialog).getByRole("button", { name: "Delete link" }));
+	await vi.waitFor(() =>
+		assert.strictEqual(router.state.location.pathname, `/links/${links[1]!.id}`)
+	);
+	await vi.waitFor(() => assert.isNull(row("Local-first software")));
+	await vi.waitFor(() => assert.isNull(screen.queryByRole("alertdialog")));
+	assert.deepStrictEqual(deleted, [links[0]!.id]);
+});
+
+it("keeps the dialog open when deleting fails", async () => {
+	await open("/");
+	await screen.findByText("Cloudflare D1 docs");
+	down = true;
+	await click("Delete “Cloudflare D1 docs”");
+	const dialog = await screen.findByRole("alertdialog");
+	fireEvent.click(within(dialog).getByRole("button", { name: "Delete link" }));
+	await screen.findByText("Couldn’t delete the link. Try again.");
+	down = false;
+	fireEvent.click(within(dialog).getByRole("button", { name: "Delete link" }));
+	// The rest of the page is hidden from screen readers until the dialog has closed.
+	await vi.waitFor(() => assert.isNotNull(row("Local-first software")));
+	assert.isNull(row("Cloudflare D1 docs"));
+});
+
+it("skips the link's other notes after deleting it from Notes", async () => {
+	notes = [
+		written(3, links[0]!.id, "Third"),
+		written(2, links[0]!.id, "Second"),
+		written(1, links[1]!.id, "First")
+	];
+	const router = await open(`/links/${links[0]!.id}?in=notes`);
+	await heading("Local-first software");
+	await screen.findByText("First");
+	await click("Delete link");
+	const dialog = await screen.findByRole("alertdialog");
+	fireEvent.click(within(dialog).getByRole("button", { name: "Delete link" }));
+	await vi.waitFor(() =>
+		assert.strictEqual(router.state.location.pathname, `/links/${links[1]!.id}`)
+	);
+	await vi.waitFor(() => assert.isNull(screen.queryByText("Third")));
+});
+
+it("says that the open link was deleted elsewhere, and keeps the unsaved note", async () => {
+	const { router, field } = await openNotes(`/links/${links[0]!.id}`);
+	act(() => field.focus());
+	await type(field, "Half a thought");
+	deleted.push(links[0]!.id);
+	const push = JSON.stringify({ _tag: "LinkRemoved", id: links[0]!.id });
+	await act(
+		async () => void (await applyLiveMessage(router.options.context.queryClient, "user-1", push))
+	);
+	await heading("This link was deleted");
+	await screen.findByText("Half a thought");
+	assert.isNull(row("Local-first software"));
+	assert.strictEqual(router.state.location.pathname, `/links/${links[0]!.id}`);
+	// Its shortcuts do nothing.
+	await press("e");
+	await press("r");
+	assert.isNull(screen.queryByLabelText("Title"));
+	assert.isUndefined(changed[links[0]!.id]);
 });

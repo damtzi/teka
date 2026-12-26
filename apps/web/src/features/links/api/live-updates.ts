@@ -3,6 +3,7 @@ import {
 	AccountDeleted,
 	FolderChanged,
 	LinkChanged,
+	LinkRemoved,
 	livePath,
 	LiveMessage,
 	livePing,
@@ -17,6 +18,7 @@ import { isRemovingNote } from "#features/notes/api/change-note.ts";
 import { noteListKey } from "#features/notes/api/list-notes.ts";
 import { getLinkKey } from "./get-link.ts";
 import { linkListsKey } from "./list-links.ts";
+import { forgetLink, isRemovingLink } from "./remove-link.ts";
 import { isUpdating, isUpdatingLink } from "./update-link.ts";
 
 // The server's pushes: a link, a note, a folder or a tag changed (ADR 9, 11, 12). Messages carry no data: each one marks the right
@@ -36,6 +38,11 @@ export const applyLiveMessage = (queryClient: QueryClient, userId: string, data:
 		// A kind of event this build doesn't know: assume any link changed. A deleted account isn't handled
 		// here (`useLiveUpdates`).
 		return queryClient.invalidateQueries({ queryKey: ["links", userId] });
+	}
+	if (event.value instanceof LinkRemoved) {
+		// This tab's own delete does the same once the reader has moved on.
+		if (isRemovingLink(event.value.id)) return Promise.resolve();
+		return forgetLink(queryClient, userId, event.value.id);
 	}
 	// The same for notes, while this tab's own delete or undo is on its way.
 	const refetchNotes = (linkId: LinkId | null) =>

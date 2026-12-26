@@ -173,13 +173,15 @@ Two layouts, switched at Tailwind's `md` (768px), where shadcn's Sidebar turns i
 
 - **Touch targets:** on phone, icon Buttons are at least 36px (`size="icon-lg"`, or `size="icon-touch"` in a toolbar that also shows on wider screens) with 4px between them; list rows are tappable over their full width.
 - **Phone reader:** an open link hides the top bar; the reader's toolbar, with its back arrow, takes its place.
-- **Nothing only on hover or keyboard:** each shortcut (`j`/`k`, `/`, `Esc`, `⇧F`, `f`, `e`) has a visible control: previous and next, search, close or back, focus, favorite, archive. A list row's heart and archive Buttons show on hover or keyboard focus; on phones and touch screens (`md:pointer-fine:` is off) a `…` menu that is always there takes their place. A note's `…` menu works the same way.
+- **Nothing only on hover or keyboard:** each shortcut (`j`/`k`, `/`, `Esc`, `⇧F`, `f`, `e`, `r`) has a visible control: previous and next, search, close or back, focus, favorite, archive, edit title. A list row's Buttons (favorite, archive, edit title, delete) show on hover or keyboard focus; on phones and touch screens (`md:pointer-fine:` is off) a `…` menu that is always there takes their place. A note's `…` menu works the same way.
 - **Breakpoints in CSS:** use `md:` and `lg:` classes. Use `useIsMobile` only where a different component renders (bottom sheet instead of popover).
 - **Keys while writing:** in a note, `⌘Enter` saves and `Esc` cancels; both have a Button. The page's shortcuts wait.
 - **Pickers:** choosing or creating a folder or tag is one `NamePicker`: in a popover from `md`, and in place of the sheet's content where there is a sheet, with a back arrow. There it opens without the keyboard, so the list shows first.
 - **Search:** folders and tags first, because they are there at once and nothing jumps when the links and notes arrive. Matches are marked with weight and `content-primary`, not `accent`. On phones the field is 44px high with a close Button, and the key hints are left out.
 - **Names:** a `NameField` in place, saved with Enter or by clicking away; `Esc` cancels. On phones both have a Button.
-- **Deleting:** what Undo can bring back (a note) goes at once, with a toast. What it can't (a folder, a tag) asks first, with a `ConfirmDialog` that says what happens to the rest.
+- **A link's title:** a `TitleField` in the reader, in place of the title and in its size, saved with Enter or by clicking away; `Esc` cancels, and on phones both have a Button. Empty goes back to the page's own title. It shows at once; if saving fails the old one comes back, with "Try again" in the toast. "Edit title" on a row opens the link first.
+- **Reader toolbar on phones:** edit title and delete move into a `…` menu, because the Buttons don't all fit.
+- **Deleting:** what Undo can bring back (a note) goes at once, with a toast. What it can't (a link, a folder, a tag) asks first, with a `ConfirmDialog` that says what happens to the rest.
 - **Settings:** one column, at most 640px wide, with `SettingsRow`s. The shortcuts list and every tooltip come from `lib/shortcuts.ts`; the list is hidden on phones, which have no keyboard.
 - **Deleting the account** also asks for the password, in the `ConfirmDialog`.
 - **Open links in the reader, off:** a row and a search result open the original site, and the row gets "Open in reader", as a Button on hover or in the `…` menu.

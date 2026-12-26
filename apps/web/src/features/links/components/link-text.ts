@@ -1,4 +1,4 @@
-import type { FetchFailure, Link } from "@teka/domain";
+import { type FetchFailure, type Link, oneLine } from "@teka/domain";
 import { DateTime } from "effect";
 import { dateIn } from "#features/links/api/place-link.ts";
 import type { LinkListView } from "#features/links/api/list-links.ts";
@@ -15,8 +15,33 @@ export const addressOf = (link: Pick<Link, "url">) => {
 	return `${siteOf(link)}${path}${link.url.search}`;
 };
 
-// The title the user gave, else the article's, else the address.
-export const titleOf = (link: Link) => link.title ?? link.article?.title ?? addressOf(link);
+// What a link is called without a title of the user's: the article's title, else the address.
+export const pageTitleOf = (link: Link) => link.article?.title ?? addressOf(link);
+
+// The title the user gave, else the page's.
+export const titleOf = (link: Link) => link.title ?? pageTitleOf(link);
+
+// What was typed as a title, as it is stored: `null` when it is empty or the page's own.
+export const typedTitleOf = (link: Link, typed: string) => {
+	const title = oneLine(typed);
+	return title === "" || title === pageTitleOf(link) ? null : title;
+};
+
+// What goes with a deleted link: "Its article and 2 notes are deleted too. This can’t be undone."
+export const deleteTextOf = (link: Link, writingNote: boolean) => {
+	const { noteCount } = link;
+	const its = [
+		...(link.article === null ? [] : ["article"]),
+		...(noteCount === 0 ? [] : [noteCount === 1 ? "1 note" : `${noteCount} notes`])
+	];
+	const parts = [...its, ...(writingNote ? ["the note you’re writing"] : [])];
+	if (parts.length === 0) return "This can’t be undone.";
+	const last = parts.at(-1)!;
+	const all = parts.length === 1 ? last : `${parts.slice(0, -1).join(", ")} and ${last}`;
+	const text = its.length === 0 ? all : `Its ${all}`;
+	const verb = parts.length === 1 && noteCount < 2 ? "is" : "are";
+	return `${text[0]!.toUpperCase()}${text.slice(1)} ${verb} deleted too. This can’t be undone.`;
+};
 
 export const savedDateOf = (link: Link) => DateTime.toDate(link.savedAt);
 
