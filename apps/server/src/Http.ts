@@ -44,6 +44,11 @@ const LinksHandlers = HttpApiBuilder.group(Api, "links", (handlers) =>
 					const user = yield* CurrentUser;
 					return yield* links.update({ userId: user.id, id: params.id, changes: payload });
 				}),
+			remove: ({ params }) =>
+				Effect.gen(function* () {
+					const user = yield* CurrentUser;
+					return yield* links.remove({ userId: user.id, id: params.id });
+				}),
 			tag: ({ params, payload }) =>
 				Effect.gen(function* () {
 					const user = yield* CurrentUser;

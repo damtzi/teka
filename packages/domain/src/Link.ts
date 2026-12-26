@@ -1,5 +1,5 @@
 import { Schema, SchemaTransformation } from "effect";
-import { FolderId } from "./Folder.ts";
+import { FolderId, oneLine } from "./Folder.ts";
 import { TagId } from "./Tag.ts";
 
 export const UserId = Schema.String.pipe(Schema.brand("UserId"));
@@ -24,6 +24,25 @@ export const LinkTitle = Schema.NullOr(Schema.String).pipe(
 	)
 );
 export type LinkTitle = typeof LinkTitle.Type;
+
+/** The longest title a user can give a link, in characters. */
+export const linkTitleMaxLength = 300;
+
+/**
+ * A title a user gives a link: one line. `null` or only spaces is none, so the page's own title shows. `LinkTitle`
+ * is without the limit, because it also reads titles stored before there was one (ADR 10).
+ */
+export const NewLinkTitle = Schema.NullOr(Schema.String).pipe(
+	Schema.decodeTo(
+		Schema.NullOr(
+			Schema.Trimmed.check(Schema.isNonEmpty(), Schema.isMaxLength(linkTitleMaxLength))
+		),
+		SchemaTransformation.transform({
+			decode: (title) => (title === null ? null : oneLine(title) || null),
+			encode: (title) => title
+		})
+	)
+);
 
 // Where fetching the link's article is (ADR 8). `pending` until the queue consumer settles it.
 export const FetchStatus = Schema.Literals(["pending", "ready", "failed", "blocked", "too_large"]);

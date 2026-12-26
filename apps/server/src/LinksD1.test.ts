@@ -1,8 +1,9 @@
 import { assert, describe, it } from "@effect/vitest";
-import { LinkChanged, type LiveEvent } from "@teka/api";
+import { LinkChanged, LinkRemoved, type LiveEvent } from "@teka/api";
 import {
 	AlreadyFetching,
 	ContentNotReady,
+	FolderId,
 	InvalidCursor,
 	LinkAlreadySaved,
 	LinkId,
@@ -10,6 +11,7 @@ import {
 	type LinkChanges,
 	Links,
 	type LinkView,
+	TagName,
 	UserId
 } from "@teka/domain";
 import { DateTime, Effect, Layer } from "effect";
@@ -354,15 +356,72 @@ describe("LinksD1", () => {
 		}).pipe(Effect.provide(TestLinks))
 	);
 
-	it.effect("deletes the article when a link is deleted", () =>
+	it.effect("changes and clears the title, and no other field does", () =>
 		Effect.gen(function* () {
-			const saved = yield* save(alice, "https://example.com/a");
-			const store = yield* LinkContentStore;
-			yield* store.settle(saved.id, { status: "ready", article });
-			const sql = yield* SqlClient.SqlClient;
-			yield* sql`DELETE FROM links WHERE id = ${saved.id}`;
-			assert.isNull(yield* store.get(saved.id));
+			const { id } = yield* save(alice, "https://example.com/a", "Mine");
+			assert.strictEqual((yield* update(alice, id, { favorited: true })).title, "Mine");
+			const renamed = yield* update(alice, id, { title: "New" });
+			assert.strictEqual(renamed.title, "New");
+			assert.isNotNull(renamed.favoritedAt);
+			assert.instanceOf(yield* Effect.flip(update(bob, id, { title: "Bob's" })), LinkNotFound);
+			assert.isNull((yield* update(alice, id, { title: null })).title);
 		}).pipe(Effect.provide(TestLinks))
+	);
+
+	it.effect(
+		"deletes a link with its article, notes, tag pairings and search rows, and no other",
+		() =>
+			Effect.gen(function* () {
+				const links = yield* Links;
+				const store = yield* LinkContentStore;
+				const sql = yield* SqlClient.SqlClient;
+				const folderId = FolderId.make("019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d50");
+				yield* sql`INSERT INTO folders (id, user_id, name, name_key) VALUES (${folderId}, 'alice', 'F', 'f')`;
+				const [a, b] = [
+					yield* save(alice, "https://example.com/a"),
+					yield* save(alice, "https://example.com/b")
+				];
+				for (const { id } of [a, b]) {
+					yield* store.settle(id, { status: "ready", article });
+					yield* update(alice, id, { folderId });
+					yield* links.tag({ userId: alice, id, name: TagName.make("sync") });
+					yield* sql`
+					INSERT INTO notes (id, user_id, link_id, text, created_at)
+					VALUES (${`note-${id}`}, 'alice', ${id}, 'A note', '2026-12-26T10:00:00.000Z')
+				`;
+				}
+				const count = (table: string) =>
+					sql
+						.unsafe<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`)
+						.pipe(Effect.map(([row]) => row!.n));
+				const owned = [
+					"links",
+					"link_content",
+					"notes",
+					"link_tags",
+					"links_search",
+					"notes_search"
+				] as const;
+				pushed.length = 0;
+
+				// Another user's: nothing happens, and the answer is the same.
+				yield* links.remove({ userId: bob, id: a.id });
+				for (const table of owned) assert.strictEqual(yield* count(table), 2, table);
+				assert.deepStrictEqual(pushed, []);
+
+				yield* links.remove({ userId: alice, id: a.id });
+				for (const table of owned) assert.strictEqual(yield* count(table), 1, table);
+				for (const table of ["folders", "tags"]) assert.strictEqual(yield* count(table), 1, table);
+				assert.instanceOf(yield* Effect.flip(get(alice, a.id)), LinkNotFound);
+				assert.strictEqual((yield* get(alice, b.id)).noteCount, 1);
+
+				// Again: still fine, and the tabs heard it once.
+				yield* links.remove({ userId: alice, id: a.id });
+				assert.deepStrictEqual(pushed, [[alice, new LinkRemoved({ id: a.id })]]);
+
+				// The address can be saved again, as a new link.
+				assert.notStrictEqual((yield* save(alice, "https://example.com/a")).id, a.id);
+			}).pipe(Effect.provide(TestLinks))
 	);
 });
 

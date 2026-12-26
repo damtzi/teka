@@ -229,11 +229,17 @@ describe("SearchD1", () => {
 			const id = yield* save(alice, "https://example.com/a", "Mine");
 			yield* settle(id, { title: "Theirs", author: "Ada" });
 			assert.deepStrictEqual(yield* linkIds("theirs"), []);
-			yield* sql`UPDATE links SET title = 'Renamed' WHERE id = ${id}`;
+			const links = yield* Links;
+			yield* links.update({ userId: alice, id, changes: { title: "Renamed" } });
 			assert.deepStrictEqual(yield* linkIds("mine"), []);
 			assert.deepStrictEqual(yield* linkIds("renamed ada"), [id]);
-			yield* sql`UPDATE links SET title = NULL WHERE id = ${id}`;
+			yield* links.update({ userId: alice, id, changes: { title: null } });
 			assert.deepStrictEqual(yield* linkIds("theirs"), [id]);
+
+			// Another change doesn't write the row again.
+			yield* sql`UPDATE links_search SET title = 'Untouched'`;
+			yield* links.update({ userId: alice, id, changes: { favorited: true } });
+			assert.deepStrictEqual(yield* linkIds("untouched"), [id]);
 		}).pipe(Effect.provide(TestSearch))
 	);
 

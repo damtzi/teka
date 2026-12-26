@@ -13,8 +13,8 @@ import {
 	LinkId,
 	LinkNotFound,
 	LinksPage,
-	LinkTitle,
 	LinkUrl,
+	NewLinkTitle,
 	TagId,
 	TagName
 } from "@teka/domain";
@@ -36,7 +36,7 @@ export class LinksApi extends HttpApiGroup.make("links")
 		HttpApiEndpoint.post("save", "/", {
 			payload: Schema.Struct({
 				url: LinkUrl,
-				title: Schema.optionalKey(LinkTitle),
+				title: Schema.optionalKey(NewLinkTitle),
 				folderId: Schema.optionalKey(Schema.NullOr(FolderId))
 			}),
 			success: Link.pipe(HttpApiSchema.status(201)),
@@ -55,7 +55,7 @@ export class LinksApi extends HttpApiGroup.make("links")
 			success: Link,
 			error: LinkNotFound.pipe(HttpApiSchema.status(404))
 		}),
-		// Favorite, archive, undo either, or move to a folder (ADR 10). The server sets the dates.
+		// Favorite, archive, undo either, move to a folder, or change the title (ADR 10). The server sets the dates.
 		HttpApiEndpoint.patch("update", "/:id", {
 			params: { id: LinkId },
 			payload: LinkChanges,
@@ -64,6 +64,12 @@ export class LinksApi extends HttpApiGroup.make("links")
 				LinkNotFound.pipe(HttpApiSchema.status(404)),
 				FolderNotFound.pipe(HttpApiSchema.status(404))
 			]
+		}),
+		// For good. Also 204 when it is already gone or another user's: a repeat is a success, and the answer
+		// never says which ids exist (ADR 10).
+		HttpApiEndpoint.delete("remove", "/:id", {
+			params: { id: LinkId },
+			success: HttpApiSchema.NoContent
 		}),
 		// By name: creates the tag if there is none (ADR 12).
 		HttpApiEndpoint.post("tag", "/:id/tags", {

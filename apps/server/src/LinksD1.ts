@@ -21,7 +21,7 @@ import {
 	TagNotFound,
 	type UserId
 } from "@teka/domain";
-import { LinkChanged } from "@teka/api";
+import { LinkChanged, LinkRemoved } from "@teka/api";
 import { DateTime, Effect, Layer, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient, type Statement } from "effect/sql";
@@ -159,19 +159,21 @@ export const LinksD1 = Layer.effect(
 				const savedAt = yield* DateTime.now;
 				const normalizedUrl = normalizeUrl(url);
 
-				const inserted = yield* sql`
-					INSERT INTO links (id, user_id, url, normalized_url, title, saved_at, status, folder_id)
-					VALUES (${id}, ${userId}, ${url.href}, ${normalizedUrl}, ${title}, ${DateTime.formatIso(savedAt)}, 'pending', ${folderOrNull(userId, folderId)})
-					ON CONFLICT (user_id, normalized_url) DO NOTHING
-					RETURNING id
-				`;
-				if (inserted.length === 0) {
-					const [existing] = yield* sql<{ id: string; archived_at: string | null }>`
+				// In one batch, so the link that is already there can't be deleted before it is read.
+				const [, [stored]] = yield* sql.batch([
+					sql`
+						INSERT INTO links (id, user_id, url, normalized_url, title, saved_at, status, folder_id)
+						VALUES (${id}, ${userId}, ${url.href}, ${normalizedUrl}, ${title}, ${DateTime.formatIso(savedAt)}, 'pending', ${folderOrNull(userId, folderId)})
+						ON CONFLICT (user_id, normalized_url) DO NOTHING
+					`,
+					sql<{ id: string; archived_at: string | null }>`
 						SELECT id, archived_at FROM links WHERE user_id = ${userId} AND normalized_url = ${normalizedUrl}
-					`;
+					`
+				]);
+				if (stored!.id !== id) {
 					return yield* new LinkAlreadySaved({
-						linkId: LinkId.make(existing!.id),
-						archived: existing!.archived_at !== null
+						linkId: LinkId.make(stored!.id),
+						archived: stored!.archived_at !== null
 					});
 				}
 				// If sending fails the save still stands: the link is `pending`, and Retry recovers it.
@@ -315,11 +317,13 @@ export const LinksD1 = Layer.effect(
 						: on
 							? sql`COALESCE(${sql(column)}, ${now})`
 							: sql`NULL`;
+				// The title only when it changes: naming the column is enough to run the search trigger.
 				const updated = yield* sql`
 					UPDATE links SET
 						favorited_at = ${next("favorited_at", changes.favorited)},
 						archived_at = ${next("archived_at", changes.archived)},
 						folder_id = ${folderId === undefined ? sql`folder_id` : folderOrNull(userId, folderId)}
+						${changes.title === undefined ? sql`` : sql`, title = ${changes.title}`}
 					WHERE id = ${id} AND user_id = ${userId}
 					RETURNING id
 				`;
@@ -327,6 +331,17 @@ export const LinksD1 = Layer.effect(
 				return yield* changed(userId, id);
 			},
 			Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die })
+		);
+
+		const remove = Effect.fn("Links.remove")(
+			function* ({ userId, id }: Parameters<Links["Service"]["remove"]>[0]) {
+				// The article, notes and tag pairings go by cascade, and the search rows by trigger.
+				const removed = yield* sql`
+					DELETE FROM links WHERE id = ${id} AND user_id = ${userId} RETURNING id
+				`;
+				if (removed.length > 0) yield* live.notify(userId, new LinkRemoved({ id }));
+			},
+			Effect.catchTag("SqlError", Effect.die)
 		);
 
 		const tag = Effect.fn("Links.tag")(
@@ -388,9 +403,7 @@ export const LinksD1 = Layer.effect(
 					return yield* row === undefined ? new LinkNotFound() : new AlreadyFetching();
 				}
 				yield* queue.send(id);
-				yield* live.notify(userId, new LinkChanged({ id, status: "pending" }));
-				const row = yield* find(userId, id);
-				return toLink(row!);
+				return yield* changed(userId, id);
 			},
 			Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die })
 		);
@@ -402,6 +415,7 @@ export const LinksD1 = Layer.effect(
 			listTag,
 			get,
 			update,
+			remove,
 			tag,
 			untag,
 			content,

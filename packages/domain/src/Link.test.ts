@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Schema } from "effect";
-import { Link, normalizeUrl } from "./Link.ts";
+import { Link, linkTitleMaxLength, NewLinkTitle, normalizeUrl } from "./Link.ts";
 
 const decodeLink = Schema.decodeUnknownSync(Link);
 
@@ -54,5 +54,24 @@ describe("Link", () => {
 	it("trims the title and turns a blank one into null", () => {
 		assert.strictEqual(decodeTitle("  Example  "), "Example");
 		assert.isNull(decodeTitle("   "));
+	});
+});
+
+describe("NewLinkTitle", () => {
+	const decode = Schema.decodeUnknownSync(NewLinkTitle);
+
+	it.each([
+		["  My \n title  ", "My title"],
+		["   ", null],
+		[null, null]
+	])("%j → %j", (typed, stored) => {
+		assert.strictEqual(decode(typed), stored);
+	});
+
+	it("has a limit, which reading a stored title doesn't", () => {
+		const longest = "a".repeat(linkTitleMaxLength);
+		assert.strictEqual(decode(longest), longest);
+		assert.throws(() => decode(`${longest}a`));
+		assert.strictEqual(decodeTitle(`${longest}a`), `${longest}a`);
 	});
 });

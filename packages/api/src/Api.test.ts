@@ -16,6 +16,7 @@ import {
 	LinkId,
 	LinkNotFound,
 	LinkResult,
+	linkTitleMaxLength,
 	Note,
 	NoteId,
 	NoteIdTaken,
@@ -73,13 +74,14 @@ const LinksHandlers = HttpApiBuilder.group(Api, "links", (handlers) =>
 						new Link({
 							id: params.id,
 							url: new URL("https://example.com/a"),
-							title: "A",
+							title: payload.title === undefined ? "A" : payload.title,
 							savedAt: DateTime.makeUnsafe("2026-12-07T10:00:00.000Z"),
 							...pending,
 							archivedAt: payload.archived ? DateTime.makeUnsafe("2026-12-08T10:00:00.000Z") : null
 						})
 					)
 				: Effect.fail(new LinkNotFound()),
+		remove: () => Effect.void,
 		get: ({ params }) =>
 			params.id === linkId
 				? Effect.succeed(
@@ -365,11 +367,22 @@ describe("PATCH /api/links/:id", () => {
 		assert.strictEqual((await response.json()).archivedAt, "2026-12-08T10:00:00.000Z");
 	});
 
-	it.each([{}, { archived: "yes" }])("returns a 400 problem for %j", async (body) => {
-		const response = await request("PATCH", `/api/links/${linkId}`, body);
-		assert.strictEqual(response.status, 400);
-		assert.strictEqual(response.headers.get("content-type"), "application/problem+json");
+	it("takes a title on one line, and null or spaces for none", async () => {
+		const titleOf = async (title: string | null) =>
+			(await (await request("PATCH", `/api/links/${linkId}`, { title })).json()).title;
+		assert.strictEqual(await titleOf(" My\ntitle "), "My title");
+		assert.isNull(await titleOf("  "));
+		assert.isNull(await titleOf(null));
 	});
+
+	it.each([{}, { archived: "yes" }, { title: "a".repeat(linkTitleMaxLength + 1) }])(
+		"returns a 400 problem for %j",
+		async (body) => {
+			const response = await request("PATCH", `/api/links/${linkId}`, body);
+			assert.strictEqual(response.status, 400);
+			assert.strictEqual(response.headers.get("content-type"), "application/problem+json");
+		}
+	);
 
 	it("returns 404 LinkNotFound for a link that is missing or not the user's", async () => {
 		const response = await request("PATCH", `/api/links/${pendingId}`, { favorited: true });
@@ -378,6 +391,18 @@ describe("PATCH /api/links/:id", () => {
 
 	it("returns 401 without a session", async () => {
 		const response = await request("PATCH", `/api/links/${linkId}`, { archived: true }, false);
+		assert.strictEqual(response.status, 401);
+	});
+});
+
+describe("DELETE /api/links/:id", () => {
+	it("returns 204, and 400 for an id that is not a UUID", async () => {
+		assert.strictEqual((await request("DELETE", `/api/links/${linkId}`)).status, 204);
+		assert.strictEqual((await request("DELETE", "/api/links/abc")).status, 400);
+	});
+
+	it("returns 401 without a session", async () => {
+		const response = await request("DELETE", `/api/links/${linkId}`, undefined, false);
 		assert.strictEqual(response.status, 401);
 	});
 });

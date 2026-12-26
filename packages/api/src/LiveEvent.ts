@@ -11,6 +11,11 @@ export class LinkChanged extends Schema.TaggedClass<LinkChanged>()("LinkChanged"
 	status: FetchStatus
 }) {}
 
+/** A link was deleted, with its article and notes (ADR 10). */
+export class LinkRemoved extends Schema.TaggedClass<LinkRemoved>()("LinkRemoved", {
+	id: LinkId
+}) {}
+
 /** A note on this link was added, edited or deleted (ADR 11). */
 export class NoteChanged extends Schema.TaggedClass<NoteChanged>()("NoteChanged", {
 	linkId: LinkId
@@ -31,6 +36,7 @@ export class AccountDeleted extends Schema.TaggedClass<AccountDeleted>()("Accoun
 
 export const LiveEvent = Schema.Union([
 	LinkChanged,
+	LinkRemoved,
 	NoteChanged,
 	FolderChanged,
 	TagChanged,

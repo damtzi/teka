@@ -1,7 +1,14 @@
 import { assert, describe, it } from "@effect/vitest";
 import { FolderId, LinkId, TagId } from "@teka/domain";
 import { Option, Schema } from "effect";
-import { FolderChanged, LinkChanged, LiveMessage, NoteChanged, TagChanged } from "./LiveEvent.ts";
+import {
+	FolderChanged,
+	LinkChanged,
+	LinkRemoved,
+	LiveMessage,
+	NoteChanged,
+	TagChanged
+} from "./LiveEvent.ts";
 
 const id = "019aef3c-7a10-7c3e-9d2b-4f6a8b1c2d3e";
 
@@ -24,6 +31,7 @@ describe("LiveMessage", () => {
 	});
 
 	it.each([
+		["LinkRemoved", new LinkRemoved({ id: LinkId.make(id) })],
 		["FolderChanged", new FolderChanged({ id: FolderId.make(id) })],
 		["TagChanged", new TagChanged({ id: TagId.make(id) })]
 	] as const)("round-trips a %s", (kind, event) => {

@@ -58,10 +58,12 @@ export class LinkContentStore extends Context.Service<
 				}
 				const { article } = outcome;
 				const now = DateTime.formatIso(yield* DateTime.now);
+				// From `links`, so a link deleted while it was fetched stores nothing (ADR 10).
 				const [, updated] = yield* sql.batch([
 					sql`
 							INSERT INTO link_content (link_id, kind, title, author, site_name, published_at, excerpt, reading_minutes, body, fetched_at)
-							VALUES (${linkId}, 'article', ${article.title}, ${article.author}, ${article.siteName}, ${article.publishedAt}, ${article.excerpt}, ${article.readingMinutes}, ${article.html}, ${now})
+							SELECT id, 'article', ${article.title}, ${article.author}, ${article.siteName}, ${article.publishedAt}, ${article.excerpt}, ${article.readingMinutes}, ${article.html}, ${now}
+							FROM links WHERE id = ${linkId}
 							ON CONFLICT (link_id) DO UPDATE SET
 								kind = excluded.kind, title = excluded.title, author = excluded.author,
 								site_name = excluded.site_name, published_at = excluded.published_at,

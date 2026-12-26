@@ -175,6 +175,29 @@ describe("fetchLink", () => {
 			assert.deepStrictEqual(pushes(), []);
 		}).pipe(Effect.provide(Test(() => null)))
 	);
+
+	it.effect("stores nothing, and doesn't fail, when the link is deleted during the fetch", () =>
+		Effect.gen(function* () {
+			const sql = yield* SqlClient.SqlClient;
+			yield* insertPending;
+			// The site answers after the delete.
+			const http = yield* HttpClient.HttpClient;
+			const deleting = HttpClient.make((request) =>
+				sql`DELETE FROM links WHERE id = ${id}`.pipe(
+					Effect.orDie,
+					Effect.andThen(http.execute(request))
+				)
+			);
+			yield* fetchLink(id).pipe(Effect.provideService(HttpClient.HttpClient, deleting));
+			assert.isEmpty(yield* sql`SELECT id FROM links`);
+			assert.isEmpty(yield* sql`SELECT link_id FROM link_content`);
+			assert.deepStrictEqual(pushes(), []);
+			// The message once more, and the dead letters' turn.
+			yield* fetchLink(id);
+			yield* giveUp(id);
+			assert.deepStrictEqual(pushes(), []);
+		}).pipe(Effect.provide(Test(() => html(article))))
+	);
 });
 
 describe("giveUp", () => {

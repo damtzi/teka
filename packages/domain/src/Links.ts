@@ -8,6 +8,7 @@ import {
 	type LinkId,
 	LinkNotFound,
 	type LinkTitle,
+	NewLinkTitle,
 	type UserId
 } from "./Link.ts";
 import type { TagId, TagName, TagNotFound } from "./Tag.ts";
@@ -27,7 +28,9 @@ export const LinkChanges = Schema.Struct({
 	favorited: Schema.optionalKey(Schema.Boolean),
 	archived: Schema.optionalKey(Schema.Boolean),
 	/** `null` takes it out of its folder. */
-	folderId: Schema.optionalKey(Schema.NullOr(FolderId))
+	folderId: Schema.optionalKey(Schema.NullOr(FolderId)),
+	/** `null` removes the user's title, so the page's own shows. */
+	title: Schema.optionalKey(NewLinkTitle)
 }).check(
 	Schema.makeFilter((changes) => Object.values(changes).some((change) => change !== undefined), {
 		message: "Expected at least one field to change"
@@ -82,14 +85,22 @@ export class Links extends Context.Service<
 			readonly id: LinkId;
 		}) => Effect.Effect<Link, LinkNotFound>;
 		/**
-		 * Makes a link a favorite, archives it, undoes either, or moves it to a folder. Safe to repeat: a link that is
-		 * already a favorite keeps its first date.
+		 * Makes a link a favorite, archives it, undoes either, moves it to a folder, or changes its title. Safe to
+		 * repeat: a link that is already a favorite keeps its first date.
 		 */
 		readonly update: (input: {
 			readonly userId: UserId;
 			readonly id: LinkId;
 			readonly changes: LinkChanges;
 		}) => Effect.Effect<Link, LinkNotFound | FolderNotFound>;
+		/**
+		 * Deletes a link for good, with its article, notes and tag pairings. Safe to repeat: a link that is already
+		 * gone, or another user's, changes nothing (ADR 10).
+		 */
+		readonly remove: (input: {
+			readonly userId: UserId;
+			readonly id: LinkId;
+		}) => Effect.Effect<void>;
 		/** Puts a tag on a link, and creates the tag if there is none of that name. Safe to repeat. */
 		readonly tag: (input: {
 			readonly userId: UserId;
