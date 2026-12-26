@@ -49,6 +49,7 @@ const Cursor = Schema.StringFromBase64Url.pipe(
 const decodeCursor = Schema.decodeUnknownEffect(Cursor);
 const encodeCursor = Schema.encodeSync(Cursor);
 
+// Triggers keep the search index up to date with what is written here (ADR 13).
 export const NotesD1 = Layer.effect(
 	Notes,
 	Effect.gen(function* () {

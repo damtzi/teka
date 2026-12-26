@@ -15,12 +15,14 @@ import {
 	LinkAlreadySaved,
 	LinkId,
 	LinkNotFound,
+	LinkResult,
 	Note,
 	NoteId,
 	NoteIdTaken,
 	NoteLink,
 	noteMaxLength,
 	NoteNotFound,
+	searchMaxLength,
 	Tag,
 	TagId,
 	TagNameTaken,
@@ -195,6 +197,28 @@ const TagsHandlers = HttpApiBuilder.group(Api, "tags", (handlers) =>
 	})
 );
 
+const SearchHandlers = HttpApiBuilder.group(Api, "search", (handlers) =>
+	handlers.handleAll({
+		// Says which text arrived.
+		search: ({ query }) =>
+			Effect.succeed({
+				links: [
+					new LinkResult({
+						id: LinkId.make(linkId),
+						url: new URL("https://example.com/a"),
+						title: null,
+						address: [{ text: query.q, match: true }],
+						site: null,
+						author: null,
+						excerpt: null,
+						archived: false
+					})
+				],
+				notes: []
+			})
+	})
+);
+
 // Stand-in for the better-auth middleware: a request is signed in when it has a cookie.
 const AuthenticationTest = Layer.succeed(Authentication, (httpEffect) =>
 	Effect.gen(function* () {
@@ -209,9 +233,13 @@ const AuthenticationTest = Layer.succeed(Authentication, (httpEffect) =>
 const { handler, dispose } = HttpRouter.toWebHandler(
 	HttpApiBuilder.layer(Api).pipe(
 		Layer.provide(
-			Layer.mergeAll(LinksHandlers, NotesHandlers, FoldersHandlers, TagsHandlers).pipe(
-				Layer.provideMerge([AuthenticationTest, HttpApiMiddleware.layerProblemDetails()])
-			)
+			Layer.mergeAll(
+				LinksHandlers,
+				NotesHandlers,
+				FoldersHandlers,
+				TagsHandlers,
+				SearchHandlers
+			).pipe(Layer.provideMerge([AuthenticationTest, HttpApiMiddleware.layerProblemDetails()]))
 		),
 		Layer.provide(HttpServer.layerServices)
 	),
@@ -492,5 +520,28 @@ describe.each([
 		assert.strictEqual(deleted.status, 204);
 		const signedOut = await request("GET", `/api/${group}`, undefined, false);
 		assert.strictEqual(signedOut.status, 401);
+	});
+});
+
+describe("GET /api/search", () => {
+	it("returns 200 with what matches, for text with any characters", async () => {
+		const response = await request("GET", `/api/search?q=${encodeURIComponent('c++ & "é"')}`);
+		assert.strictEqual(response.status, 200);
+		const { links, notes } = (await response.json()) as {
+			links: ReadonlyArray<{ address: unknown }>;
+			notes: unknown;
+		};
+		assert.deepStrictEqual(links[0]?.address, [{ text: 'c++ & "é"', match: true }]);
+		assert.deepStrictEqual(notes, []);
+	});
+
+	it("returns a 400 problem without text, or with too much", async () => {
+		assert.strictEqual((await request("GET", "/api/search")).status, 400);
+		const long = "a".repeat(searchMaxLength + 1);
+		assert.strictEqual((await request("GET", `/api/search?q=${long}`)).status, 400);
+	});
+
+	it("returns 401 without a session", async () => {
+		assert.strictEqual((await request("GET", "/api/search?q=abc", undefined, false)).status, 401);
 	});
 });

@@ -1,5 +1,5 @@
 import { Api, CurrentUser } from "@teka/api";
-import { Folders, Links, type LinkView, Notes, Tags } from "@teka/domain";
+import { Folders, Links, type LinkView, Notes, Search, Tags } from "@teka/domain";
 import * as Http from "alchemy/Http";
 import { Effect, Layer } from "effect";
 import { HttpApiBuilder, HttpApiMiddleware } from "effect/http-api";
@@ -179,12 +179,29 @@ const TagsHandlers = HttpApiBuilder.group(Api, "tags", (handlers) =>
 	})
 );
 
+const SearchHandlers = HttpApiBuilder.group(Api, "search", (handlers) =>
+	Effect.gen(function* () {
+		const search = yield* Search;
+		return handlers.handleAll({
+			search: ({ query }) =>
+				Effect.gen(function* () {
+					const user = yield* CurrentUser;
+					return yield* search.search({ userId: user.id, text: query.q });
+				})
+		});
+	})
+);
+
 // The whole `/api` HttpApi. Needs the domain services and better-auth's `Auth` from the Worker.
 export const ApiLive = HttpApiBuilder.layer(Api).pipe(
 	Layer.provide(
-		Layer.mergeAll(LinksHandlers, NotesHandlers, FoldersHandlers, TagsHandlers).pipe(
-			Layer.provideMerge([AuthenticationBetterAuth, HttpApiMiddleware.layerProblemDetails()])
-		)
+		Layer.mergeAll(
+			LinksHandlers,
+			NotesHandlers,
+			FoldersHandlers,
+			TagsHandlers,
+			SearchHandlers
+		).pipe(Layer.provideMerge([AuthenticationBetterAuth, HttpApiMiddleware.layerProblemDetails()]))
 	),
 	Layer.provide(Http.Platform)
 );

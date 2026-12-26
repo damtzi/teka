@@ -5,7 +5,7 @@ import type { Article } from "./extract/article.ts";
 
 // The one place that reads and writes article bodies (ADR 8). Moving bodies to R2 later changes
 // this file only. `settle` is where every fetch ends; it returns the link's owner, whom the caller
-// tells (ADR 9).
+// tells (ADR 9). Triggers copy the title, site, author and excerpt to the search index (ADR 13).
 
 type Owner = { readonly user_id: UserId };
 const ownerOf = (rows: ReadonlyArray<Owner>) => rows[0]?.user_id ?? null;

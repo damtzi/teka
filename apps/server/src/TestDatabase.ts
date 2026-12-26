@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { splitSqliteStatements } from "@alchemy.run/sql/SqlFile";
 import { SqliteClient } from "@effect/sql-sqlite-node";
 import { Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
@@ -15,11 +16,8 @@ export const migrations = readdirSync(folder)
 export const runMigration = (source: string) =>
 	Effect.gen(function* () {
 		const sql = yield* SqlClient.SqlClient;
-		const statements = source
-			.replace(/--.*$/gm, "")
-			.split(";")
-			.filter((statement) => statement.trim() !== "");
-		for (const statement of statements) yield* sql.unsafe(statement);
+		// Split as Alchemy does on a deploy: a trigger has `;` inside it.
+		for (const statement of splitSqliteStatements(source)) yield* sql.unsafe(statement);
 	});
 
 /** The database after the migrations named, or all of them. */

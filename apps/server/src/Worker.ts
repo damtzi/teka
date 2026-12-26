@@ -17,6 +17,7 @@ import { LiveUpdates } from "./LiveUpdates.ts";
 import { LiveUpdatesObject, LiveUpdatesObjectLive } from "./LiveUpdatesObject.ts";
 import { NotesD1 } from "./NotesD1.ts";
 import { FetchLinksDeadLetters, FetchLinksQueue } from "./Queues.ts";
+import { SearchD1 } from "./SearchD1.ts";
 import { TagsD1 } from "./TagsD1.ts";
 
 export default class Worker extends Cloudflare.Worker<Worker>()(
@@ -66,7 +67,7 @@ export default class Worker extends Cloudflare.Worker<Worker>()(
 		const api = yield* HttpRouter.toHttpEffect(
 			ApiLive.pipe(
 				Layer.provide(
-					Layer.mergeAll(LinksD1, NotesD1, FoldersD1, TagsD1).pipe(
+					Layer.mergeAll(LinksD1, NotesD1, FoldersD1, TagsD1, SearchD1).pipe(
 						Layer.provide([Sql, Store, Queue, Live])
 					)
 				),
