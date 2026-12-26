@@ -19,6 +19,7 @@ import { groupIcon } from "#features/groups/components/group-text.tsx";
 import { addressOf } from "#features/links/components/link-text.ts";
 import { linkSearch, viewLink } from "#features/links/components/link-view.ts";
 import { searchQuery } from "#features/search/api/search.ts";
+import { useReadingPreferences } from "#features/settings/api/reading-preferences.ts";
 import { useIsMobile } from "#hooks/use-mobile.ts";
 import { isShortcut } from "#lib/shortcuts.ts";
 import { findGroups, linkLines } from "./search-text.ts";
@@ -71,6 +72,7 @@ const useSettled = (value: string, wait: number) => {
 function SearchBox({ userId, onClose }: { readonly userId: string; readonly onClose: () => void }) {
 	const navigate = useNavigate();
 	const phone = useIsMobile();
+	const { openInReader } = useReadingPreferences(userId);
 	const [text, setText] = useState("");
 	const settled = useSettled(text, 200);
 	const folders = useQuery(groupsQuery(userId, "folder"));
@@ -173,6 +175,10 @@ function SearchBox({ userId, onClose }: { readonly userId: string; readonly onCl
 								touch={phone}
 								onSelect={() => {
 									onClose();
+									if (!openInReader) {
+										window.open(link.url.href, "_blank", "noopener,noreferrer");
+										return;
+									}
 									void navigate({
 										to: "/links/$linkId",
 										params: { linkId: link.id },

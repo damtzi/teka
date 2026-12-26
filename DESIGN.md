@@ -180,6 +180,9 @@ Two layouts, switched at Tailwind's `md` (768px), where shadcn's Sidebar turns i
 - **Search:** folders and tags first, because they are there at once and nothing jumps when the links and notes arrive. Matches are marked with weight and `content-primary`, not `accent`. On phones the field is 44px high with a close Button, and the key hints are left out.
 - **Names:** a `NameField` in place, saved with Enter or by clicking away; `Esc` cancels. On phones both have a Button.
 - **Deleting:** what Undo can bring back (a note) goes at once, with a toast. What it can't (a folder, a tag) asks first, with a `ConfirmDialog` that says what happens to the rest.
+- **Settings:** one column, at most 640px wide, with `SettingsRow`s. The shortcuts list and every tooltip come from `lib/shortcuts.ts`; the list is hidden on phones, which have no keyboard.
+- **Deleting the account** also asks for the password, in the `ConfirmDialog`.
+- **Open links in the reader, off:** a row and a search result open the original site, and the row gets "Open in reader", as a Button on hover or in the `…` menu.
 - **Paging:** long lists end with a "Load more" Button, not infinite scroll.
 
 ## Elevation & Depth

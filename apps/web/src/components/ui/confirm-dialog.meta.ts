@@ -10,7 +10,8 @@ export const confirmDialogMeta = {
 		}
 	],
 	aliases: ["alert dialog", "confirmation", "delete dialog", "are you sure"],
-	// Cancel has the focus when it opens, so Enter can't delete by accident.
+	// Cancel has the focus when it opens, so Enter can't delete by accident. For what a click alone shouldn't do,
+	// such as deleting the account, put a password <Field> in it and pass `canConfirm`.
 	example:
 		'<ConfirmDialog open={open} onOpenChange={setOpen} title="Delete “Reading list”?" description="Its 24 links stay in your library, without a folder. This can’t be undone." confirm="Delete folder" workingLabel="Deleting…" working={remove.isPending} error={error} onConfirm={remove.mutate} />',
 	allowedStyles: layoutStyles

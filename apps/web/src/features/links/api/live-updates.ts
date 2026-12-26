@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import {
+	AccountDeleted,
 	FolderChanged,
 	LinkChanged,
 	livePath,
@@ -24,11 +25,16 @@ import { isUpdating, isUpdatingLink } from "./update-link.ts";
 
 const decode = Schema.decodeUnknownOption(LiveMessage);
 
+/** Whether a message says that the account is gone (ADR 14). */
+export const isAccountDeleted = (data: unknown) =>
+	Option.exists(decode(data), (event) => event instanceof AccountDeleted);
+
 /** Marks what a message changed as stale; active queries refetch, the others on their next use. */
 export const applyLiveMessage = (queryClient: QueryClient, userId: string, data: unknown) => {
 	const event = decode(data);
-	if (Option.isNone(event)) {
-		// A kind of event this build doesn't know: assume any link changed.
+	if (Option.isNone(event) || event.value instanceof AccountDeleted) {
+		// A kind of event this build doesn't know: assume any link changed. A deleted account isn't handled
+		// here (`useLiveUpdates`).
 		return queryClient.invalidateQueries({ queryKey: ["links", userId] });
 	}
 	// The same for notes, while this tab's own delete or undo is on its way.

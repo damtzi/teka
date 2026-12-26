@@ -46,6 +46,11 @@ export const dropDraft = ({ id, linkId }: Pick<Draft, "id" | "linkId">) =>
 		draftsOf(linkId).filter((draft) => draft.id !== id)
 	);
 
+/** Forgets every draft: the account is gone. */
+export const clearDrafts = () => {
+	for (const linkId of drafts.keys()) set(linkId, none);
+};
+
 /** Whether the link's drafts are on screen, so an error under the field is seen. */
 export const draftsShown = (linkId: LinkId) => (listeners.get(linkId)?.size ?? 0) > 0;
 

@@ -1,6 +1,7 @@
 import { cn } from "cn";
 import {
 	Archive,
+	BookOpen,
 	CircleAlert,
 	Ellipsis,
 	ExternalLink,
@@ -48,6 +49,7 @@ function SavedItem({
 	archivedMark = false,
 	notes = 0,
 	original,
+	reader,
 	onFavorite,
 	onArchive,
 	className
@@ -80,6 +82,8 @@ function SavedItem({
 	readonly notes?: number;
 	/** The page's own address, for Open original in the menu. */
 	readonly original: string;
+	/** The router's <Link> to the reader, when the row itself opens the original (Settings): adds "Open in reader". */
+	readonly reader?: ReactElement | undefined;
 	/** Adds to or removes from favorites. */
 	readonly onFavorite: () => void;
 	/** Archives, or moves back to Home when `archived`. */
@@ -94,7 +98,13 @@ function SavedItem({
 				render={render}
 				className="flex-col flex-nowrap items-stretch gap-1.5 p-3 group-hover/row:bg-fill-subtle aria-[current=page]:bg-fill-subtle"
 			>
-				<span className="flex min-w-0 items-center gap-1.5 pr-8 text-xs text-content-secondary md:pointer-fine:pr-0 md:pointer-fine:group-hover/row:pr-15 md:pointer-fine:group-has-focus-visible/row:pr-15">
+				<span
+					className={cn(
+						"flex min-w-0 items-center gap-1.5 pr-8 text-xs text-content-secondary md:pointer-fine:pr-0 md:pointer-fine:group-hover/row:pr-15 md:pointer-fine:group-has-focus-visible/row:pr-15",
+						reader &&
+							"md:pointer-fine:group-hover/row:pr-22 md:pointer-fine:group-has-focus-visible/row:pr-22"
+					)}
+				>
 					<SiteInitial site={site} />
 					<span className="shrink-0">{site}</span>
 					{author && (
@@ -150,6 +160,18 @@ function SavedItem({
 				</span>
 			</Item>
 			<div className="absolute top-1.5 right-1.5 hidden gap-0.5 opacity-0 transition-opacity group-hover/row:opacity-100 group-has-focus-visible/row:opacity-100 md:pointer-fine:flex">
+				{reader && (
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						nativeButton={false}
+						render={reader}
+						aria-label={`Open “${title}” in the reader`}
+						title="Open in reader"
+					>
+						<BookOpen />
+					</Button>
+				)}
 				<Button
 					variant={favorite ? "secondary" : "ghost"}
 					size="icon-sm"
@@ -180,6 +202,12 @@ function SavedItem({
 						<Ellipsis />
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="end" className="w-50">
+						{reader && (
+							<DropdownMenuItem className="h-9" render={reader}>
+								<BookOpen />
+								Open in reader
+							</DropdownMenuItem>
+						)}
 						<DropdownMenuItem className="h-9" onClick={onFavorite}>
 							<Heart />
 							{favorite ? "Remove from favorites" : "Add to favorites"}

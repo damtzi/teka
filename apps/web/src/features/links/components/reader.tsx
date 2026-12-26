@@ -50,6 +50,7 @@ import { TagPicker } from "#features/groups/components/tag-picker.tsx";
 import { getLinkQuery } from "#features/links/api/get-link.ts";
 import { linkContentQuery } from "#features/links/api/link-content.ts";
 import { LinkNotes, useNoteCount } from "#features/notes/components/link-notes.tsx";
+import { useReadingPreferences } from "#features/settings/api/reading-preferences.ts";
 import { useIsDesktop } from "#hooks/use-media-query.ts";
 import { longSavedAt } from "#lib/dates.ts";
 import { isShortcut, keysOf, type ShortcutId } from "#lib/shortcuts.ts";
@@ -102,7 +103,9 @@ export function Reader({
 	const desktop = useIsDesktop();
 	// What the sheet shows in place of the notes and details: on small screens a picker takes it over.
 	const [picking, setPicking] = useState<Picking | null>(null);
-	const [panelOpen, setPanelOpen] = useState(true);
+	// The setting is how it starts; the toolbar's Button changes it until the reader closes.
+	const { showDetails } = useReadingPreferences(userId);
+	const [panelOpen, setPanelOpen] = useState(showDetails);
 	const [sheetOpen, setSheetOpen] = useState(false);
 	const noteCount = useNoteCount(userId, linkId);
 	// Once per note, so closing the panel or the sheet afterwards sticks. Focus mode has neither: the

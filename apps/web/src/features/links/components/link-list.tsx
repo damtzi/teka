@@ -17,6 +17,7 @@ import { groupOf } from "#features/groups/api/group-view.ts";
 import { GroupHeader, MissingGroupHeader } from "#features/groups/components/group-header.tsx";
 import { groupIcon, groupText } from "#features/groups/components/group-text.tsx";
 import { isGroupGone, type LinkListView, listLinksQuery } from "#features/links/api/list-links.ts";
+import { useReadingPreferences } from "#features/settings/api/reading-preferences.ts";
 import { groupByDay } from "#lib/dates.ts";
 import { dateOf, readingTimeOf, rowDateOf, siteOf, statusLineOf, titleOf } from "./link-text.ts";
 import { linkSearch, viewTitles } from "./link-view.ts";
@@ -61,6 +62,7 @@ export function LinkList({
 }) {
 	const links = useInfiniteQuery(listLinksQuery(userId, view));
 	const retry = useRefetchLink(userId);
+	const { openInReader } = useReadingPreferences(userId);
 	const all = links.data?.pages.flatMap((page) => page.links);
 	const group = groupOf(view);
 	const kind = group?.kind ?? (view.startsWith("tag-") ? "tag" : "folder");
@@ -130,36 +132,52 @@ export function LinkList({
 					<>
 						{groupByDay(all ?? [], (link) => dateOf(view, link), now).map(({ day, items }) => (
 							<SavedItemList key={day} label={day}>
-								{items.map((link) => (
-									<SavedItem
-										key={link.id}
-										render={
-											<Link
-												to="/links/$linkId"
-												params={{ linkId: link.id }}
-												search={linkSearch(view)}
-											/>
-										}
-										title={titleOf(link)}
-										site={siteOf(link)}
-										author={link.article?.author ?? null}
-										excerpt={link.article?.excerpt ?? null}
-										readingTime={readingTimeOf(link)}
-										savedAt={rowDateOf(view, link, now)}
-										favorite={link.favoritedAt !== null}
-										favoriteMark={view !== "favorites"}
-										archived={link.archivedAt !== null}
-										archivedMark={view !== "archived"}
-										notes={link.noteCount}
-										original={link.url.href}
-										onFavorite={() => onFavorite(link, link.favoritedAt === null)}
-										onArchive={() => onArchive(link, link.archivedAt === null)}
-										status={link.status}
-										statusText={statusLineOf(link)}
-										onRetry={() => retry.mutate(link.id)}
-										retrying={retry.isPending && retry.variables === link.id}
-									/>
-								))}
+								{items.map((link) => {
+									const reader = (
+										<Link
+											to="/links/$linkId"
+											params={{ linkId: link.id }}
+											search={linkSearch(view)}
+										/>
+									);
+									return (
+										<SavedItem
+											key={link.id}
+											render={
+												openInReader ? (
+													reader
+												) : (
+													<a
+														href={link.url.href}
+														target="_blank"
+														rel="noopener noreferrer"
+														// The router marks its own links; this one isn't.
+														aria-current={link.id === openId ? "page" : undefined}
+													/>
+												)
+											}
+											reader={openInReader ? undefined : reader}
+											title={titleOf(link)}
+											site={siteOf(link)}
+											author={link.article?.author ?? null}
+											excerpt={link.article?.excerpt ?? null}
+											readingTime={readingTimeOf(link)}
+											savedAt={rowDateOf(view, link, now)}
+											favorite={link.favoritedAt !== null}
+											favoriteMark={view !== "favorites"}
+											archived={link.archivedAt !== null}
+											archivedMark={view !== "archived"}
+											notes={link.noteCount}
+											original={link.url.href}
+											onFavorite={() => onFavorite(link, link.favoritedAt === null)}
+											onArchive={() => onArchive(link, link.archivedAt === null)}
+											status={link.status}
+											statusText={statusLineOf(link)}
+											onRetry={() => retry.mutate(link.id)}
+											retrying={retry.isPending && retry.variables === link.id}
+										/>
+									);
+								})}
 							</SavedItemList>
 						))}
 						<LoadMore list={links} failed="Couldn’t load more links." />

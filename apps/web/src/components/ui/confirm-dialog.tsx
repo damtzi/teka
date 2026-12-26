@@ -1,4 +1,5 @@
 import { LoaderCircle } from "lucide-react";
+import type { ReactNode } from "react";
 import { Button } from "#components/ui/button.tsx";
 import {
 	Dialog,
@@ -21,6 +22,8 @@ function ConfirmDialog({
 	working,
 	workingLabel,
 	error,
+	canConfirm = true,
+	children,
 	onConfirm
 }: {
 	readonly open: boolean;
@@ -33,6 +36,10 @@ function ConfirmDialog({
 	/** The button while working: "Deleting…". */
 	readonly workingLabel: string;
 	readonly error?: string | undefined;
+	/** Off until what the dialog asks for is filled in, such as a password. */
+	readonly canConfirm?: boolean;
+	/** Between the text and the buttons, such as a password Field. */
+	readonly children?: ReactNode;
 	readonly onConfirm: () => void;
 }) {
 	return (
@@ -47,6 +54,7 @@ function ConfirmDialog({
 					<DialogDescription>{description}</DialogDescription>
 					<FieldError className="pt-1.5">{error}</FieldError>
 				</div>
+				{children}
 				<div className="flex justify-end gap-2">
 					<DialogClose
 						disabled={working}
@@ -57,7 +65,7 @@ function ConfirmDialog({
 					<Button
 						variant="destructive"
 						className="max-md:h-9 max-md:flex-1"
-						disabled={working}
+						disabled={working || !canConfirm}
 						onClick={onConfirm}
 					>
 						{working && <LoaderCircle data-icon="inline-start" className="animate-spin" />}

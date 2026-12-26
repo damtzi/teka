@@ -1,10 +1,10 @@
 import { sessionQuery } from "#features/auth/api/get-session.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Redacted } from "effect";
-import { Bookmark, CircleAlert } from "lucide-react";
+import { Bookmark, Check, CircleAlert } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Alert, AlertTitle } from "#components/ui/alert.tsx";
+import { Alert, AlertDescription, AlertTitle } from "#components/ui/alert.tsx";
 import { Button } from "#components/ui/button.tsx";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "#components/ui/field.tsx";
 import { Input } from "#components/ui/input.tsx";
@@ -35,6 +35,7 @@ export function AuthForm({ mode }: { readonly mode: "signIn" | "signUp" }) {
 	const [password, setPassword] = useState("");
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
+	const deleted = useRouterState({ select: ({ location }) => location.state.accountDeleted });
 
 	// Signs in or up. Either way the session is refetched, and the home page's guard lets the
 	// user in once it holds one.
@@ -72,6 +73,13 @@ export function AuthForm({ mode }: { readonly mode: "signIn" | "signUp" }) {
 						{text.switchPrompt} <Link to={text.switchTo}>{text.switchLabel}</Link>
 					</FieldDescription>
 				</header>
+				{deleted && (
+					<Alert>
+						<Check />
+						<AlertTitle>Your account was deleted</AlertTitle>
+						<AlertDescription>Your library is gone from Teka.</AlertDescription>
+					</Alert>
+				)}
 				<FieldGroup>
 					{signUp && (
 						<Field>
