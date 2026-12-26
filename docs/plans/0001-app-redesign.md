@@ -135,6 +135,19 @@ Done when: a rename shows in the sidebar; the switches change what a click does 
 
 Learning focus: where preferences live, data portability, re-authentication, cascades and all-or-nothing deletes.
 
+### 8. Edit and delete a link
+
+ADR 10 (its addition): `PATCH /links/:id` takes a title, and `DELETE /links/:id` removes a link for good.
+
+- The title is edited in place in the reader. Enter or clicking away saves, `Esc` cancels, and empty goes back to the page's own title. It shows at once and goes back if saving fails.
+- Deleting asks first and says what goes with the link. After it, the reader moves to the next link.
+- The reader's toolbar and each row have a pencil and a trash Button. On phones and touch screens they are in a `…` menu. `r` edits the title; deleting has no shortcut.
+- A link deleted in another tab says so in the reader, and keeps the text of an unsaved note.
+
+Done when: a new title is found by search; an emptied one goes back to the page's; a delete removes the article, notes, tag pairings and search rows of that link only, also while it is being fetched; counts follow; another tab sees both; all checks pass at 390, 768 and 1440 px, light and dark.
+
+Learning focus: `DELETE` and idempotency, hard and soft deletes, races between a delete and a background job.
+
 ## Across all stages
 
 - Every new screen is designed and built for phone and desktop together, not desktop first and adapted later.

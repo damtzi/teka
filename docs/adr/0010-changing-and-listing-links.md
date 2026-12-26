@@ -34,3 +34,30 @@ Options considered for the address of an open link: `/links/$linkId` with the li
 - A folder's or tag's list (stage 6) follows the same style with its own endpoint, such as `GET /folders/:id/links`.
 - Cursors issued before this change are rejected. A tab that was open during the deploy gets new ones when it refetches.
 - A favorite or archive change pushes the existing `LinkChanged` event (ADR 9).
+
+## Added in stage 8: titles and deleting (2026-12-26)
+
+`PATCH` can now change a link's title, and a link can be deleted. ADR 7 already says that deleting removes the link, its notes and its tags for good, and is separate from archiving.
+
+Options considered for deleting:
+
+- **A1. Ask first, then a real delete.** One statement, final.
+- **A2. A hidden row (`deleted_at`) with Undo.** Exact and forgiving, but every list, count, search and export has to skip it, saving the same address again meets the hidden row, and a scheduled job has to clean up.
+- **A3. A toast with Undo, while the browser waits before it sends the delete.** No column, but closing the tab in time keeps the link.
+
+Options considered for a `DELETE` of a link that is already gone: 204, or 404.
+
+Decision:
+
+- **Option A1.** The dialog says what goes with the link. The browser can't bring a link back as it does a note, because it doesn't have the link's notes and article.
+- **`DELETE /links/:id` answers 204, also when the link is already gone or is another user's** (nothing is deleted then). A repeat after a lost answer is a success, as with notes, folders and tags. Both cases answer the same, so the API never says which ids exist.
+- **The database does the rest.** The article, notes and tag pairings go by cascade, and the search rows by trigger (ADR 13). The folder and the tags stay.
+- **A deleted link pushes `LinkRemoved { id }`** (ADR 9). `LinkChanged` carries a status, which a deleted link doesn't have.
+- **A fetch that ends after the delete writes nothing.** The article is stored only if the link still exists, in the same statement, so the queue sees no error.
+- **`PATCH` takes `title`:** one line of at most 300 characters. `null`, or only spaces, removes the user's title, so the article's shows again. `POST /links` has the same limit. A fetch never writes `links.title`.
+
+Consequences:
+
+- A wrong "yes" can't be undone in the app. Saving the address again makes a new link with a new id, without the notes.
+- Moving to A2 later means a migration and a change to every query.
+- Titles stored before the limit stay as they are, and are still read.
