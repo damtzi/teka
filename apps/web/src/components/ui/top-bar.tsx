@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Button } from "#components/ui/button.tsx";
 import { Kbd } from "#components/ui/kbd.tsx";
 import { SidebarTrigger } from "#components/ui/sidebar.tsx";
+import { keysOf } from "#lib/shortcuts.ts";
 
 // The app shell's top bar, on surface-frame (DESIGN.md, Layout): the logo, the search trigger in the
 // center and the page's primary action at the end. From md up, brand and end are as wide as the
@@ -44,7 +45,7 @@ function TopBar({
 				>
 					<Search />
 					<span className="flex-1 truncate text-left">Search your library…</span>
-					<Kbd>/</Kbd>
+					<Kbd>{keysOf("search")}</Kbd>
 				</Button>
 			</div>
 			<div className="flex flex-1 items-center justify-end gap-1 pr-1 md:w-58 md:flex-none">

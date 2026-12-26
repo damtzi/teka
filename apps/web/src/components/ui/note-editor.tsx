@@ -4,6 +4,7 @@ import { useId, type KeyboardEvent } from "react";
 import { Button } from "#components/ui/button.tsx";
 import { Field, FieldError, FieldLabel } from "#components/ui/field.tsx";
 import { Textarea } from "#components/ui/textarea.tsx";
+import { isKeys } from "#lib/shortcuts.ts";
 
 // The field a note is written in, for a new note and for editing one: one line until it has focus, then
 // with Cancel and Save. ⌘Enter (Ctrl+Enter) saves, Esc cancels. It holds no state: the caller owns the text, and keeps it
@@ -47,10 +48,10 @@ function NoteEditor({
 	const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
 		// While composing, such as Japanese, Enter and Esc belong to the input method.
 		if (event.nativeEvent.isComposing) return;
-		if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+		if (isKeys(event, "saveNote")) {
 			event.preventDefault();
 			save();
-		} else if (event.key === "Escape" && open) {
+		} else if (isKeys(event, "cancelNote") && open) {
 			// Only the edit: a sheet around it stays open.
 			event.preventDefault();
 			event.stopPropagation();

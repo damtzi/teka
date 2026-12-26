@@ -9,7 +9,7 @@ import { linkSearch, useLinkView } from "#features/links/components/link-view.ts
 import { useAdjacentLinks } from "#features/links/components/use-adjacent-links.ts";
 import { useLinkActions } from "#features/links/components/use-link-actions.ts";
 import { NoteList } from "#features/notes/components/note-list.tsx";
-import { ignoreShortcut } from "#lib/keyboard.ts";
+import { isShortcut } from "#lib/shortcuts.ts";
 
 // Home, Favorites, Archived, Notes, and each folder and tag: the list column, and the reader of the open link (`/links/$linkId`) as a
 // child route, so the list stays mounted, with its scroll and loaded pages, while links open and close. From lg up they sit
@@ -58,11 +58,10 @@ function Library() {
 
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
-			if (ignoreShortcut(event) || event.shiftKey) return;
-			if (event.key === "j") {
+			if (isShortcut(event, "next")) {
 				event.preventDefault();
 				void adjacent.goNext();
-			} else if (event.key === "k") {
+			} else if (isShortcut(event, "previous")) {
 				event.preventDefault();
 				adjacent.goPrevious();
 			}

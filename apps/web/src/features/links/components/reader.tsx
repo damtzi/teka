@@ -52,7 +52,7 @@ import { linkContentQuery } from "#features/links/api/link-content.ts";
 import { LinkNotes, useNoteCount } from "#features/notes/components/link-notes.tsx";
 import { useIsDesktop } from "#hooks/use-media-query.ts";
 import { longSavedAt } from "#lib/dates.ts";
-import { ignoreShortcut } from "#lib/keyboard.ts";
+import { isShortcut, keysOf, type ShortcutId } from "#lib/shortcuts.ts";
 import {
 	addressOf,
 	failureTextOf,
@@ -118,21 +118,20 @@ export function Reader({
 
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
-			if (ignoreShortcut(event)) return;
-			if (event.key === "Escape") {
+			if (isShortcut(event, "close")) {
 				event.preventDefault();
 				// Focus mode first, then the link: back to the list.
 				if (focus.on) focus.toggle();
 				else void navigate(viewLink(view));
-			} else if (event.key === "F" && event.shiftKey) {
+			} else if (isShortcut(event, "focus")) {
 				event.preventDefault();
 				focus.toggle();
-			} else if (link !== undefined && !event.shiftKey && !event.repeat) {
+			} else if (link !== undefined && !event.repeat) {
 				// Not on repeat: holding `e` would archive the whole list.
-				if (event.key === "f") {
+				if (isShortcut(event, "favorite")) {
 					event.preventDefault();
 					setFavorite(link, link.favoritedAt === null);
-				} else if (event.key === "e") {
+				} else if (isShortcut(event, "archive")) {
 					event.preventDefault();
 					void setArchived(link, link.archivedAt === null);
 				}
@@ -149,7 +148,7 @@ export function Reader({
 		<>
 			<ToolbarButton
 				label="Previous link"
-				shortcut="K"
+				shortcut="previous"
 				disabled={!adjacent.hasPrevious}
 				onClick={adjacent.goPrevious}
 			>
@@ -157,7 +156,7 @@ export function Reader({
 			</ToolbarButton>
 			<ToolbarButton
 				label="Next link"
-				shortcut="J"
+				shortcut="next"
 				disabled={!adjacent.hasNext}
 				onClick={() => void adjacent.goNext()}
 			>
@@ -185,11 +184,11 @@ export function Reader({
 					<>
 						{step}
 						<p className="hidden flex-1 items-center justify-center gap-1.5 text-xs text-content-tertiary md:flex">
-							Press <Kbd>Esc</Kbd> to leave focus mode
+							Press <Kbd>{keysOf("close")}</Kbd> to leave focus mode
 						</p>
 						<div className="flex-1 md:hidden" />
 						{openOriginal}
-						<ToolbarButton label="Leave focus mode" shortcut="⇧F" pressed onClick={focus.toggle}>
+						<ToolbarButton label="Leave focus mode" shortcut="focus" pressed onClick={focus.toggle}>
 							<Minimize2 />
 						</ToolbarButton>
 					</>
@@ -200,7 +199,7 @@ export function Reader({
 						<div className="flex-1" />
 						<ToolbarButton
 							label="Favorite"
-							shortcut="F"
+							shortcut="favorite"
 							pressed={link.favoritedAt !== null}
 							onClick={() => setFavorite(link, link.favoritedAt === null)}
 						>
@@ -208,7 +207,7 @@ export function Reader({
 						</ToolbarButton>
 						<ToolbarButton
 							label="Archive"
-							shortcut="E"
+							shortcut="archive"
 							pressed={link.archivedAt !== null}
 							onClick={() => void setArchived(link, link.archivedAt === null)}
 						>
@@ -228,7 +227,7 @@ export function Reader({
 						>
 							<PanelRight />
 						</ToolbarButton>
-						<ToolbarButton label="Focus mode" shortcut="⇧F" onClick={focus.toggle}>
+						<ToolbarButton label="Focus mode" shortcut="focus" onClick={focus.toggle}>
 							<Maximize2 />
 						</ToolbarButton>
 					</>
@@ -451,7 +450,7 @@ function ToolbarButton({
 	children
 }: {
 	readonly label: string;
-	readonly shortcut?: string;
+	readonly shortcut?: ShortcutId;
 	/** A toggle that is on, such as the details panel. */
 	readonly pressed?: boolean;
 	readonly disabled?: boolean;
@@ -464,7 +463,7 @@ function ToolbarButton({
 			size="icon-touch"
 			aria-label={label}
 			aria-pressed={pressed}
-			title={shortcut ? `${label} (${shortcut})` : label}
+			title={shortcut ? `${label} (${keysOf(shortcut)})` : label}
 			disabled={disabled}
 			onClick={onClick}
 		>
@@ -482,7 +481,7 @@ function CloseButton() {
 			nativeButton={false}
 			render={<RouterLink {...viewLink(useLinkView())} />}
 			aria-label="Close"
-			title="Close (Esc)"
+			title={`Close (${keysOf("close")})`}
 		>
 			<ArrowLeft className="md:hidden" />
 			<X className="max-md:hidden" />

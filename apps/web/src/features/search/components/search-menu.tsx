@@ -20,7 +20,7 @@ import { addressOf } from "#features/links/components/link-text.ts";
 import { linkSearch, viewLink } from "#features/links/components/link-view.ts";
 import { searchQuery } from "#features/search/api/search.ts";
 import { useIsMobile } from "#hooks/use-mobile.ts";
-import { isTyping } from "#lib/keyboard.ts";
+import { isShortcut } from "#lib/shortcuts.ts";
 import { findGroups, linkLines } from "./search-text.ts";
 
 // The command menu the top bar's search trigger and `/` open. It finds folders and tags in the lists the
@@ -36,8 +36,7 @@ export function SearchMenu({
 }) {
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
-			if (isTyping(event.target)) return;
+			if (!isShortcut(event, "search")) return;
 			event.preventDefault();
 			onOpenChange(true);
 		};
