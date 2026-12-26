@@ -10,7 +10,7 @@ import {
 	DialogTitle
 } from "#components/ui/dialog.tsx";
 import { InputGroup, InputGroupAddon } from "#components/ui/input-group.tsx";
-import { SearchIcon, CheckIcon } from "lucide-react";
+import { SearchIcon, CheckIcon, LoaderCircle } from "lucide-react";
 
 function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) {
 	return (
@@ -63,8 +63,14 @@ function CommandDialog({
 function CommandInput({
 	className,
 	touch = false,
+	busy = false,
+	end,
 	...props
 }: React.ComponentProps<typeof CommandPrimitive.Input> & {
+	/** Something is loading: a spinner takes the place of the magnifier. */
+	busy?: boolean;
+	/** At the end of the field, such as a close Button on phones. */
+	end?: React.ReactNode;
 	/** In a phone's sheet: 44px high, with 16px text (iOS zooms into smaller fields). */
 	touch?: boolean;
 }) {
@@ -86,8 +92,13 @@ function CommandInput({
 					{...props}
 				/>
 				<InputGroupAddon>
-					<SearchIcon className="size-4 shrink-0 opacity-50" />
+					{busy ? (
+						<LoaderCircle className="size-4 shrink-0 animate-spin opacity-50" aria-hidden />
+					) : (
+						<SearchIcon className="size-4 shrink-0 opacity-50" />
+					)}
 				</InputGroupAddon>
+				{end !== undefined && <InputGroupAddon align="inline-end">{end}</InputGroupAddon>}
 			</InputGroup>
 		</div>
 	);
@@ -151,8 +162,12 @@ function CommandSeparator({
 function CommandItem({
 	className,
 	children,
+	check = true,
 	...props
-}: React.ComponentProps<typeof CommandPrimitive.Item>) {
+}: React.ComponentProps<typeof CommandPrimitive.Item> & {
+	/** Keeps room at the end for the check of a chosen item. */
+	check?: boolean;
+}) {
 	return (
 		<CommandPrimitive.Item
 			data-slot="command-item"
@@ -163,7 +178,9 @@ function CommandItem({
 			{...props}
 		>
 			{children}
-			<CheckIcon className="ml-auto opacity-0 group-has-data-[slot=command-shortcut]/command-item:hidden group-data-[checked=true]/command-item:opacity-100" />
+			{check && (
+				<CheckIcon className="ml-auto opacity-0 group-has-data-[slot=command-shortcut]/command-item:hidden group-data-[checked=true]/command-item:opacity-100" />
+			)}
 		</CommandPrimitive.Item>
 	);
 }

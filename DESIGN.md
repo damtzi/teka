@@ -177,6 +177,7 @@ Two layouts, switched at Tailwind's `md` (768px), where shadcn's Sidebar turns i
 - **Breakpoints in CSS:** use `md:` and `lg:` classes. Use `useIsMobile` only where a different component renders (bottom sheet instead of popover).
 - **Keys while writing:** in a note, `⌘Enter` saves and `Esc` cancels; both have a Button. The page's shortcuts wait.
 - **Pickers:** choosing or creating a folder or tag is one `NamePicker`: in a popover from `md`, and in place of the sheet's content where there is a sheet, with a back arrow. There it opens without the keyboard, so the list shows first.
+- **Search:** folders and tags first, because they are there at once and nothing jumps when the links and notes arrive. Matches are marked with weight and `content-primary`, not `accent`. On phones the field is 44px high with a close Button, and the key hints are left out.
 - **Names:** a `NameField` in place, saved with Enter or by clicking away; `Esc` cancels. On phones both have a Button.
 - **Deleting:** what Undo can bring back (a note) goes at once, with a toast. What it can't (a folder, a tag) asks first, with a `ConfirmDialog` that says what happens to the rest.
 - **Paging:** long lists end with a "Load more" Button, not infinite scroll.

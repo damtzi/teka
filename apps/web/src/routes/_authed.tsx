@@ -88,7 +88,7 @@ function Authed() {
 					<Outlet />
 				</SidebarInset>
 			</div>
-			<SearchMenu open={searchOpen} onOpenChange={setSearchOpen} />
+			<SearchMenu userId={session.user.id} open={searchOpen} onOpenChange={setSearchOpen} />
 		</SidebarProvider>
 	);
 }
