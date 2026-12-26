@@ -69,6 +69,8 @@ const setup = async () => {
 				body: JSON.stringify(body)
 			})
 		);
+	const run = (sql: string, ...params: ReadonlyArray<SQLInputValue>) =>
+		void database.prepare(sql).run(...params);
 	/** An account with a row in every table. */
 	const signUp = async (name: string) => {
 		const response = await post("/sign-up/email", {
@@ -77,8 +79,6 @@ const setup = async () => {
 			password
 		});
 		const { user } = (await response.json()) as { user: { id: string } };
-		const run = (sql: string, ...params: ReadonlyArray<SQLInputValue>) =>
-			database.prepare(sql).run(...params);
 		const at = "2026-12-26T10:00:00.000Z";
 		run("INSERT INTO folders VALUES (?, ?, 'Design', 'design')", `folder-${name}`, user.id);
 		run("INSERT INTO tags VALUES (?, ?, 'databases')", `tag-${name}`, user.id);
@@ -212,31 +212,32 @@ describe("a user's name", () => {
 	});
 });
 
+const deleteWith = (session: { user: { id: string } } | null, status: number, failing = false) => {
+	const closed: Array<string> = [];
+	return deleteAccount(
+		Effect.succeed(session),
+		Effect.succeed(HttpServerResponse.empty({ status })),
+		(userId) =>
+			Effect.sync(() => closed.push(userId)).pipe(
+				Effect.andThen(failing ? Effect.die("unreachable") : Effect.void)
+			)
+	).pipe(Effect.map((response) => ({ status: response.status, closed })));
+};
+
 describe("telling the open tabs", () => {
-	const run = (session: { user: { id: string } } | null, status: number, failing = false) => {
-		const closed: Array<string> = [];
-		return deleteAccount(
-			Effect.succeed(session),
-			Effect.succeed(HttpServerResponse.empty({ status })),
-			(userId) =>
-				Effect.sync(() => closed.push(userId)).pipe(
-					Effect.andThen(failing ? Effect.die("unreachable") : Effect.void)
-				)
-		).pipe(Effect.map((response) => ({ status: response.status, closed })));
-	};
 	const alice = { user: { id: "alice" } };
 
 	it.effect("happens once the account is deleted, and only then", () =>
 		Effect.gen(function* () {
-			assert.deepStrictEqual(yield* run(alice, 200), { status: 200, closed: ["alice"] });
-			assert.deepStrictEqual(yield* run(alice, 400), { status: 400, closed: [] });
-			assert.deepStrictEqual(yield* run(null, 401), { status: 401, closed: [] });
+			assert.deepStrictEqual(yield* deleteWith(alice, 200), { status: 200, closed: ["alice"] });
+			assert.deepStrictEqual(yield* deleteWith(alice, 400), { status: 400, closed: [] });
+			assert.deepStrictEqual(yield* deleteWith(null, 401), { status: 401, closed: [] });
 		})
 	);
 
 	it.effect("never makes a finished deletion look failed", () =>
 		Effect.gen(function* () {
-			assert.strictEqual((yield* run(alice, 200, true)).status, 200);
+			assert.strictEqual((yield* deleteWith(alice, 200, true)).status, 200);
 		})
 	);
 });
