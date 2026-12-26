@@ -123,7 +123,17 @@ Learning focus: full-text indexes, tokenizers, triggers, ranking, escaping a que
 
 #### 7b. Settings
 
-- Profile name (email read-only, see ADR 3), the two reading switches, the shortcuts list, export as JSON, sign out, and delete account with the `ConfirmDialog`.
+ADR 14: preferences per browser, the export format, and how an account is deleted.
+
+- Profile name (email read-only, see ADR 3), and sign out.
+- Two switches, kept in the browser: "Open links in the reader" and "Show the details panel". With the first one off, a click opens the original site, and rows get "Open in reader".
+- The shortcuts list, from the same list in code that the keys and tooltips use. Hidden on phones.
+- Export as JSON, made in the browser, without article text.
+- Delete account with the `ConfirmDialog`, which asks for the password.
+
+Done when: a rename shows in the sidebar; the switches change what a click does and whether the panel opens; the exported file matches the library; deleting an account removes every row of that user and none of another's, and its other tabs go to the sign-in page; all checks pass at 390, 768 and 1440 px, light and dark.
+
+Learning focus: where preferences live, data portability, re-authentication, cascades and all-or-nothing deletes.
 
 ## Across all stages
 
